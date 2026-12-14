@@ -285,6 +285,25 @@ PROMPT;
             return response()->json(['message' => 'The AI response did not contain valid SurveyJS data.'], 502);
         }
 
+        DB::table('survey_ai_messages')->insert([
+            [
+                'id' => (string) \Illuminate\Support\Str::uuid(),
+                'survey_id' => $survey->id,
+                'role' => 'user',
+                'content' => $validated['message'],
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+            [
+                'id' => (string) \Illuminate\Support\Str::uuid(),
+                'survey_id' => $survey->id,
+                'role' => 'assistant',
+                'content' => (string) ($result['message'] ?? 'Survey updated.'),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+        ]);
+
         $version = null;
         if (json_encode($survey->data) !== json_encode($newData)) {
             $version = DB::transaction(function () use ($survey, $newData): int {
@@ -315,43 +334,58 @@ PROMPT;
     }
 
     /**
-     * Retrieve chat messages directly from the OpenAI conversation.
+     * Return the locally stored conversation and available survey versions.
      */
     public function aiMessages(Survey $survey): JsonResponse
     {
         Gate::authorize('update', $survey);
 
-        if (! $survey->openai_conversation_id) {
-            return response()->json(['messages' => []]);
-        }
+        return response()->json([
+            'messages' => DB::table('survey_ai_messages')
+                ->where('survey_id', $survey->id)
+                ->orderBy('created_at')
+                ->get(['role', 'content', 'created_at']),
+            'versions' => DB::table('survey_versions')
+                ->where('survey_id', $survey->id)
+                ->orderByDesc('version')
+                ->get(['version', 'created_at']),
+        ]);
+    }
 
-        $response = Http::withToken(config('services.openai.api_key'))
-            ->acceptJson()
-            ->get('https://api.openai.com/v1/conversations/'.$survey->openai_conversation_id.'/items', [
-                'limit' => 100,
-                'order' => 'asc',
+    /**
+     * Restore a previous SurveyJS version.
+     */
+    public function restoreAiVersion(Survey $survey, int $version): JsonResponse
+    {
+        Gate::authorize('update', $survey);
+
+        $snapshot = DB::table('survey_versions')
+            ->where('survey_id', $survey->id)
+            ->where('version', $version)
+            ->first();
+
+        abort_unless($snapshot, 404);
+
+        $data = json_decode($snapshot->data, true);
+        abort_unless(is_array($data) && is_array($data['pages'] ?? null), 422);
+
+        DB::transaction(function () use ($survey, $data): void {
+            $survey->update(['data' => $data]);
+
+            $nextVersion = ((int) DB::table('survey_versions')
+                ->where('survey_id', $survey->id)
+                ->max('version')) + 1;
+
+            DB::table('survey_versions')->insert([
+                'id' => (string) \Illuminate\Support\Str::uuid(),
+                'survey_id' => $survey->id,
+                'version' => $nextVersion,
+                'data' => json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                'created_at' => now(),
             ]);
+        });
 
-        if ($response->failed()) {
-            return response()->json(['message' => 'Unable to load the OpenAI conversation.'], 502);
-        }
-
-        $messages = collect($response->json('data', []))
-            ->filter(fn (array $item): bool => ($item['type'] ?? null) === 'message')
-            ->map(function (array $item): array {
-                $content = collect($item['content'] ?? [])
-                    ->pluck('text')
-                    ->filter()
-                    ->implode("\n");
-
-                return [
-                    'role' => $item['role'] ?? 'assistant',
-                    'content' => $content,
-                ];
-            })
-            ->values();
-
-        return response()->json(['messages' => $messages]);
+        return response()->json(['survey' => $survey->fresh()->data]);
     }
 
     public function publish(Request $request, Survey $survey): RedirectResponse
