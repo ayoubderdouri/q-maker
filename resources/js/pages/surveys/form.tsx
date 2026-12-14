@@ -2,7 +2,6 @@ import 'survey-core/i18n/english';
 import 'survey-creator-core/i18n/english';
 
 import { Head, Link, router } from '@inertiajs/react';
-import axios from 'axios';
 import {
     ArrowLeft,
     Check,
@@ -87,9 +86,33 @@ export default function SurveyForm({ survey }: { survey?: Survey }) {
     }, []);
 
  
+    const apiRequest = async (url: string, body?: Record<string, unknown>) => {
+        const xsrfCookie = document.cookie
+            .split('; ')
+            .find((item) => item.startsWith('XSRF-TOKEN='))
+            ?.split('=')
+            .slice(1)
+            .join('=');
+
+        const response = await fetch(url, {
+            method: body ? 'POST' : 'GET',
+            credentials: 'same-origin',
+            headers: {
+                Accept: 'application/json',
+                'Content-Type': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+                ...(xsrfCookie ? { 'X-XSRF-TOKEN': decodeURIComponent(xsrfCookie) } : {}),
+            },
+            ...(body ? { body: JSON.stringify(body) } : {}),
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.message ?? 'Une erreur est survenue.');
+        return data;
+    };
+
     const loadAiHistory = async (id: string) => {
         try {
-            const { data } = await axios.get(`/surveys/${id}/ai/messages`);
+            const data = await apiRequest(`/surveys/${id}/ai/messages`);
             setChatMessages(data.messages ?? []);
             setVersions(data.versions ?? []);
         } catch {
@@ -111,7 +134,7 @@ export default function SurveyForm({ survey }: { survey?: Survey }) {
         setChatLoading(true);
 
         try {
-            const { data } = await axios.post('/surveys/ai', {
+            const data = await apiRequest('/surveys/ai', {
                 survey_id: effectiveSurveyId,
                 message,
                 access_mode: accessMode,
@@ -126,12 +149,9 @@ export default function SurveyForm({ survey }: { survey?: Survey }) {
             }
             toast.success('Survey mis à jour par IA.');
         } catch (error) {
-            const message = axios.isAxiosError(error)
-                ? error.response?.data?.message
-                : null;
-            toast.error(message ?? "Impossible de traiter la demande IA.");
+            toast.error(error instanceof Error ? error.message : "Impossible de traiter la demande IA.");
             setChatMessages((current) => current.slice(0, -1));
-            setChatInput(message ? '' : chatInput);
+            setChatInput(message);
         } finally {
             setChatLoading(false);
         }
@@ -141,7 +161,7 @@ export default function SurveyForm({ survey }: { survey?: Survey }) {
         if (!effectiveSurveyId || chatLoading) return;
         setChatLoading(true);
         try {
-            const { data } = await axios.post(`/surveys/${effectiveSurveyId}/ai/versions/${version}/restore`);
+            const data = await apiRequest(`/surveys/${effectiveSurveyId}/ai/versions/${version}/restore`, {});
             creator.JSON = data.survey;
             await loadAiHistory(effectiveSurveyId);
             toast.success(`Version ${version} restaurée.`);
