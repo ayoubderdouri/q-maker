@@ -70,4 +70,12 @@ class User extends Authenticatable implements MustVerifyEmail
     {
         return $this->hasMany(Survey::class);
     }
+
+    /**
+     * @return HasMany<AiConversation, $this>
+     */
+    public function aiConversations(): HasMany
+    {
+        return $this->hasMany(AiConversation::class);
+    }
 }

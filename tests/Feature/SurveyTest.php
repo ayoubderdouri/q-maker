@@ -6,6 +6,7 @@ use App\Models\Survey;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
+use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 class SurveyTest extends TestCase
@@ -19,8 +20,8 @@ class SurveyTest extends TestCase
 
     public function test_users_only_see_their_own_surveys(): void
     {
-        $user = User::factory()->create();
-        $otherUser = User::factory()->create();
+        $user = $this->creator();
+        $otherUser = $this->creator();
         $ownSurvey = $this->createSurvey($user, 'Mon questionnaire');
         $this->createSurvey($otherUser, 'Questionnaire privé');
 
@@ -35,7 +36,7 @@ class SurveyTest extends TestCase
 
     public function test_user_can_create_a_survey(): void
     {
-        $user = User::factory()->create();
+        $user = $this->creator();
         $payload = $this->validPayload();
 
         $response = $this->actingAs($user)->post(route('surveys.store'), $payload);
@@ -43,14 +44,15 @@ class SurveyTest extends TestCase
         $survey = Survey::query()->sole();
         $response->assertRedirect(route('surveys.show', $survey));
         $this->assertTrue($survey->user()->is($user));
-        $this->assertTrue($survey->require_auth);
+        $this->assertSame(Survey::ACCESS_PROTECTED, $survey->access_mode);
+        $this->assertTrue($survey->single_use);
         $this->assertSame('Satisfaction', $survey->data['title']);
         $this->assertCount(2, $survey->data['pages'][0]['elements']);
     }
 
     public function test_survey_requires_at_least_one_question(): void
     {
-        $user = User::factory()->create();
+        $user = $this->creator();
         $payload = $this->validPayload();
         $payload['data']['pages'][0]['elements'] = [];
 
@@ -65,7 +67,7 @@ class SurveyTest extends TestCase
 
     public function test_owner_can_update_and_delete_a_survey(): void
     {
-        $user = User::factory()->create();
+        $user = $this->creator();
         $survey = $this->createSurvey($user, 'Avant');
         $payload = $this->validPayload();
         $payload['data']['title'] = 'Après';
@@ -82,8 +84,8 @@ class SurveyTest extends TestCase
 
     public function test_users_cannot_access_another_users_survey(): void
     {
-        $owner = User::factory()->create();
-        $otherUser = User::factory()->create();
+        $owner = $this->creator();
+        $otherUser = $this->creator();
         $survey = $this->createSurvey($owner);
 
         $this->actingAs($otherUser)
@@ -98,7 +100,7 @@ class SurveyTest extends TestCase
     }
 
     /**
-     * @return array{data: array{title: string, description: string, pages: array<int, array{ name: string, elements: array<int, array<string, mixed>>}>}, require_auth: bool}
+     * @return array{data: array{title: string, description: string, pages: array<int, array{name: string, elements: array<int, array<string, mixed>}>}, access_mode: string, single_use: bool}
      */
     private function validPayload(): array
     {
@@ -126,7 +128,8 @@ class SurveyTest extends TestCase
                     ],
                 ],
             ],
-            'require_auth' => true,
+            'access_mode' => Survey::ACCESS_PROTECTED,
+            'single_use' => true,
         ];
     }
 
@@ -137,7 +140,17 @@ class SurveyTest extends TestCase
 
         return $user->surveys()->create([
             'data' => $payload['data'],
-            'require_auth' => $payload['require_auth'],
+            'access_mode' => $payload['access_mode'],
+            'single_use' => $payload['single_use'],
         ]);
+    }
+
+    private function creator(): User
+    {
+        Role::findOrCreate(User::ROLE_CREATOR, 'web');
+        $user = User::factory()->create();
+        $user->assignRole(User::ROLE_CREATOR);
+
+        return $user;
     }
 }

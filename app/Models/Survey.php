@@ -77,4 +77,20 @@ class Survey extends Model
     {
         return $this->hasMany(SurveySubmission::class);
     }
+
+    /**
+     * @return HasMany<AiConversation, $this>
+     */
+    public function aiConversations(): HasMany
+    {
+        return $this->hasMany(AiConversation::class);
+    }
+
+    /**
+     * @return HasMany<SurveyVersion, $this>
+     */
+    public function versions(): HasMany
+    {
+        return $this->hasMany(SurveyVersion::class);
+    }
 }

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\SurveyRequest;
+use App\Models\AiConversation;
 use App\Models\Survey;
 use App\Models\SurveySubmission;
 use App\Models\User;
@@ -67,6 +68,7 @@ class SurveyController extends Controller
             'access_mode' => $request->string('access_mode'),
             'single_use' => $request->boolean('single_use'),
         ]);
+        $this->attachAiConversation($request, $survey);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Survey created.')]);
 
@@ -170,6 +172,7 @@ class SurveyController extends Controller
             'access_mode' => $request->string('access_mode'),
             'single_use' => $request->boolean('single_use'),
         ]);
+        $this->attachAiConversation($request, $survey);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Survey updated.')]);
 
@@ -216,5 +219,29 @@ class SurveyController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Survey deleted.')]);
 
         return to_route('surveys.index');
+    }
+
+    private function attachAiConversation(SurveyRequest $request, Survey $survey): void
+    {
+        $conversationId = $request->string('ai_conversation_id')->toString();
+        if ($conversationId === '') {
+            return;
+        }
+
+        $conversation = AiConversation::query()
+            ->where('user_id', $request->user()->id)
+            ->findOrFail($conversationId);
+        if ($conversation->survey_id !== null && $conversation->survey_id !== $survey->id) {
+            throw ValidationException::withMessages([
+                'ai_conversation_id' => __('Cette conversation est déjà associée à un autre survey.'),
+            ]);
+        }
+
+        $conversation->update([
+            'survey_id' => $survey->id,
+            'draft_data' => $survey->data,
+            'draft_revision' => $conversation->draft_revision + 1,
+        ]);
+        $conversation->versions()->whereNull('survey_id')->update(['survey_id' => $survey->id]);
     }
 }

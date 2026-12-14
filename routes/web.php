@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\Admin\UserController;
+use App\Http\Controllers\AiConversationController;
+use App\Http\Controllers\AiConversationFileController;
 use App\Http\Controllers\PublicSurveyController;
 use App\Http\Controllers\SurveyController;
 use App\Http\Controllers\SurveyParticipantController;
@@ -32,6 +34,27 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('surveys/{survey}/participants/{participant}/regenerate-code', [SurveyParticipantController::class, 'regenerateCode'])
         ->name('surveys.participants.regenerate-code');
     Route::resource('surveys', SurveyController::class);
+
+    Route::prefix('ai/conversations')->name('ai.conversations.')->group(function () {
+        Route::get('/', [AiConversationController::class, 'index'])->name('index');
+        Route::post('/', [AiConversationController::class, 'store'])
+            ->middleware('throttle:30,1')
+            ->name('store');
+        Route::get('{conversation}', [AiConversationController::class, 'show'])->name('show');
+        Route::patch('{conversation}', [AiConversationController::class, 'update'])->name('update');
+        Route::delete('{conversation}', [AiConversationController::class, 'destroy'])->name('destroy');
+        Route::patch('{conversation}/draft', [AiConversationController::class, 'syncDraft'])->name('draft');
+        Route::post('{conversation}/messages', [AiConversationController::class, 'message'])
+            ->middleware('throttle:20,1')
+            ->name('messages.store');
+        Route::post('{conversation}/versions/{version}/restore', [AiConversationController::class, 'restoreVersion'])
+            ->name('versions.restore');
+        Route::post('{conversation}/files', [AiConversationFileController::class, 'store'])
+            ->middleware('throttle:10,1')
+            ->name('files.store');
+        Route::get('{conversation}/files/{file}', [AiConversationFileController::class, 'show'])
+            ->name('files.show');
+    });
 
     Route::prefix('admin')
         ->name('admin.')

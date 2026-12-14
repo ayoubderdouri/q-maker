@@ -13,6 +13,7 @@ import { useEffect, useRef, useState } from 'react';
 import { SurveyCreator, SurveyCreatorComponent } from 'survey-creator-react';
 import { toast } from 'sonner';
 import Heading from '@/components/heading';
+import AiChatPanel from '@/components/ai-chat-panel';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -38,7 +39,13 @@ const defaultSurvey: SurveyData = {
 
 export default function SurveyForm({ survey }: { survey?: Survey }) {
     const designerRef = useRef<HTMLDivElement>(null);
+    const clientDraftRevisionRef = useRef(0);
+    const applyingAiDraftRef = useRef(false);
     const [isFullscreen, setIsFullscreen] = useState(false);
+    const [, setClientDraftRevision] = useState(0);
+    const [aiConversationId, setAiConversationId] = useState<string | null>(
+        null,
+    );
     const [creator] = useState(() => {
         const model = new SurveyCreator({
             showJSONEditorTab: true,
@@ -51,6 +58,12 @@ export default function SurveyForm({ survey }: { survey?: Survey }) {
 
         model.locale = 'fr';
         model.JSON = survey?.data ?? defaultSurvey;
+        model.onModified.add(() => {
+            if (!applyingAiDraftRef.current) {
+                clientDraftRevisionRef.current += 1;
+                setClientDraftRevision(clientDraftRevisionRef.current);
+            }
+        });
 
         return model;
     });
@@ -97,6 +110,7 @@ export default function SurveyForm({ survey }: { survey?: Survey }) {
             data: creator.JSON as SurveyData,
             access_mode: accessMode,
             single_use: singleUse,
+            ai_conversation_id: aiConversationId,
         };
         const options = {
             preserveScroll: true,
@@ -254,6 +268,21 @@ export default function SurveyForm({ survey }: { survey?: Survey }) {
                         {isFullscreen ? <Minimize2 /> : <Maximize2 />}
                     </Button>
                     <SurveyCreatorComponent creator={creator} />
+                    <AiChatPanel
+                        visible={isFullscreen}
+                        surveyId={survey?.id}
+                        conversationId={aiConversationId}
+                        onConversationChange={setAiConversationId}
+                        getDraft={() => creator.JSON as SurveyData}
+                        getDraftRevision={() => clientDraftRevisionRef.current}
+                        applyDraft={(draft) => {
+                            applyingAiDraftRef.current = true;
+                            creator.JSON = draft;
+                            queueMicrotask(() => {
+                                applyingAiDraftRef.current = false;
+                            });
+                        }}
+                    />
                 </div>
 
                 <div className="flex flex-wrap justify-end gap-2 border-t pt-4">

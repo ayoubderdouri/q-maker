@@ -22,6 +22,13 @@ class SurveyRequest extends FormRequest
             'data.elements' => ['nullable', 'array', 'max:500'],
             'access_mode' => ['required', 'string', Rule::in(Survey::ACCESS_MODES)],
             'single_use' => ['required', 'boolean'],
+            'ai_conversation_id' => [
+                'nullable',
+                'uuid',
+                Rule::exists('ai_conversations', 'id')->where(
+                    fn ($query) => $query->where('user_id', $this->user()?->id),
+                ),
+            ],
         ];
     }
 
