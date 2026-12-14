@@ -21,6 +21,8 @@ Route::prefix('s')->name('surveys.public.')->group(function () {
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::inertia('dashboard', 'dashboard')->name('dashboard');
+    Route::post('surveys/ai', [SurveyController::class, 'ai'])->name('surveys.ai');
+    Route::get('surveys/{survey}/ai/messages', [SurveyController::class, 'aiMessages'])->name('surveys.ai.messages');
     Route::post('surveys/{survey}/publish', [SurveyController::class, 'publish'])
         ->name('surveys.publish');
     Route::post('surveys/{survey}/participants', [SurveyParticipantController::class, 'store'])
