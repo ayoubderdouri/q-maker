@@ -25,6 +25,7 @@ use Illuminate\Support\Carbon;
     'access_mode',
     'is_published',
     'single_use',
+    'openai_conversation_id',
 ])]
 class Survey extends Model
 {
