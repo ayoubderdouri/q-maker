@@ -20,10 +20,20 @@ return new class extends Migration
             $table->timestamp('created_at')->useCurrent();
             $table->unique(['survey_id', 'version']);
         });
+
+        Schema::create('survey_ai_messages', function (Blueprint $table) {
+            $table->uuid('id')->primary();
+            $table->foreignUuid('survey_id')->constrained()->cascadeOnDelete();
+            $table->string('role', 20);
+            $table->longText('content');
+            $table->timestamps();
+            $table->index(['survey_id', 'created_at']);
+        });
     }
 
     public function down(): void
     {
+        Schema::dropIfExists('survey_ai_messages');
         Schema::dropIfExists('survey_versions');
 
         Schema::table('surveys', function (Blueprint $table) {
