@@ -2,12 +2,16 @@ import 'survey-core/i18n/english';
 import 'survey-creator-core/i18n/english';
 
 import { Head, Link, router } from '@inertiajs/react';
+import axios from 'axios';
 import {
     ArrowLeft,
     Check,
     Maximize2,
     Minimize2,
     SlidersHorizontal,
+    Bot,
+    Send,
+    RotateCcw,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { SurveyCreator, SurveyCreatorComponent } from 'survey-creator-react';
@@ -39,6 +43,11 @@ const defaultSurvey: SurveyData = {
 export default function SurveyForm({ survey }: { survey?: Survey }) {
     const designerRef = useRef<HTMLDivElement>(null);
     const [isFullscreen, setIsFullscreen] = useState(false);
+    const [effectiveSurveyId, setEffectiveSurveyId] = useState(survey?.id);
+    const [chatInput, setChatInput] = useState('');
+    const [chatMessages, setChatMessages] = useState<{ role: 'user' | 'assistant'; content: string }[]>([]);
+    const [versions, setVersions] = useState<{ version: number; created_at: string }[]>([]);
+    const [chatLoading, setChatLoading] = useState(false);
     const [creator] = useState(() => {
         const model = new SurveyCreator({
             showJSONEditorTab: true,
@@ -77,6 +86,72 @@ export default function SurveyForm({ survey }: { survey?: Survey }) {
         };
     }, []);
 
+ 
+    const loadAiHistory = async (id: string) => {
+        try {
+            const { data } = await axios.get(`/surveys/${id}/ai/messages`);
+            setChatMessages(data.messages ?? []);
+            setVersions(data.versions ?? []);
+        } catch {
+            toast.error("Impossible de charger l'historique IA.");
+        }
+    };
+
+    useEffect(() => {
+        if (effectiveSurveyId) void loadAiHistory(effectiveSurveyId);
+    }, [effectiveSurveyId]);
+
+    const sendAiMessage = async (event: React.FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        const message = chatInput.trim();
+        if (!message || chatLoading) return;
+
+        setChatInput('');
+        setChatMessages((current) => [...current, { role: 'user', content: message }]);
+        setChatLoading(true);
+
+        try {
+            const { data } = await axios.post('/surveys/ai', {
+                survey_id: effectiveSurveyId,
+                message,
+                access_mode: accessMode,
+                single_use: singleUse,
+            });
+
+            setEffectiveSurveyId(data.survey_id);
+            creator.JSON = data.survey;
+            setChatMessages((current) => [...current, { role: 'assistant', content: data.message }]);
+            if (data.version) {
+                setVersions((current) => [{ version: data.version, created_at: new Date().toISOString() }, ...current]);
+            }
+            toast.success('Survey mis à jour par IA.');
+        } catch (error) {
+            const message = axios.isAxiosError(error)
+                ? error.response?.data?.message
+                : null;
+            toast.error(message ?? "Impossible de traiter la demande IA.");
+            setChatMessages((current) => current.slice(0, -1));
+            setChatInput(message ? '' : chatInput);
+        } finally {
+            setChatLoading(false);
+        }
+    };
+
+    const restoreVersion = async (version: number) => {
+        if (!effectiveSurveyId || chatLoading) return;
+        setChatLoading(true);
+        try {
+            const { data } = await axios.post(`/surveys/${effectiveSurveyId}/ai/versions/${version}/restore`);
+            creator.JSON = data.survey;
+            await loadAiHistory(effectiveSurveyId);
+            toast.success(`Version ${version} restaurée.`);
+        } catch {
+            toast.error("Impossible de restaurer cette version.");
+        } finally {
+            setChatLoading(false);
+        }
+    };
+
     const toggleFullscreen = async () => {
         try {
             if (document.fullscreenElement) {
@@ -106,8 +181,8 @@ export default function SurveyForm({ survey }: { survey?: Survey }) {
                 setErrors(nextErrors),
         };
 
-        if (survey) {
-            router.put(`/surveys/${survey.id}`, payload, options);
+        if (effectiveSurveyId) {
+            router.put(`/surveys/${effectiveSurveyId}`, payload, options);
         } else {
             router.post('/surveys', payload, options);
         }
@@ -229,6 +304,57 @@ export default function SurveyForm({ survey }: { survey?: Survey }) {
                 </Card>
 
                 <InputError message={errors.data} />
+
+                <Card>
+                    <CardHeader>
+                        <CardTitle className="flex items-center gap-2">
+                            <Bot className="size-5" />
+                            Assistant IA — création du questionnaire
+                        </CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                        <div className="max-h-72 space-y-3 overflow-y-auto rounded-lg border p-3">
+                            {chatMessages.length === 0 && (
+                                <p className="text-sm text-muted-foreground">
+                                    Décrivez le questionnaire souhaité ou demandez une modification. L’IA mettra à jour directement le Designer SurveyJS.
+                                </p>
+                            )}
+                            {chatMessages.map((item, index) => (
+                                <div key={index} className={`max-w-[90%] rounded-lg p-3 text-sm ${item.role === 'user' ? 'ml-auto bg-primary text-primary-foreground' : 'bg-muted'}`}>
+                                    <p className="mb-1 text-xs font-semibold opacity-70">{item.role === 'user' ? 'Vous' : 'Assistant IA'}</p>
+                                    <p className="whitespace-pre-wrap">{item.content}</p>
+                                </div>
+                            ))}
+                            {chatLoading && <p className="text-sm text-muted-foreground">L’assistant réfléchit…</p>}
+                        </div>
+                        <form onSubmit={sendAiMessage} className="flex gap-2">
+                            <textarea
+                                value={chatInput}
+                                onChange={(event) => setChatInput(event.target.value)}
+                                placeholder="Ex. Crée un questionnaire de satisfaction avec 10 questions…"
+                                rows={2}
+                                maxLength={10000}
+                                className="min-h-12 flex-1 resize-y rounded-md border bg-background px-3 py-2 text-sm"
+                                disabled={chatLoading}
+                            />
+                            <Button type="submit" disabled={chatLoading || !chatInput.trim()}>
+                                <Send className="size-4" />
+                                Envoyer
+                            </Button>
+                        </form>
+                        {versions.length > 0 && (
+                            <div className="flex flex-wrap items-center gap-2 border-t pt-3">
+                                <span className="text-sm font-medium">Versions :</span>
+                                {versions.slice(0, 5).map((item) => (
+                                    <Button key={item.version} type="button" size="sm" variant="outline" disabled={chatLoading} onClick={() => restoreVersion(item.version)}>
+                                        <RotateCcw className="mr-1 size-3" />
+                                        V{item.version}
+                                    </Button>
+                                ))}
+                            </div>
+                        )}
+                    </CardContent>
+                </Card>
 
                 <div
                     ref={designerRef}
