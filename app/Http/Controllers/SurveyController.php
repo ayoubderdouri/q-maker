@@ -210,6 +210,11 @@ class SurveyController extends Controller
             'single_use' => ['nullable', 'boolean'],
         ]);
 
+        $apiKey = config('services.openai.api_key');
+        if (! $apiKey) {
+            return response()->json(['message' => 'OPENAI_API_KEY is not configured.'], 503);
+        }
+
         $user = $request->user();
         $survey = isset($validated['survey_id'])
             ? Survey::query()->findOrFail($validated['survey_id'])
@@ -235,11 +240,6 @@ class SurveyController extends Controller
                 'access_mode' => $validated['access_mode'] ?? 'public',
                 'single_use' => $validated['single_use'] ?? false,
             ]);
-        }
-
-        $apiKey = config('services.openai.api_key');
-        if (! $apiKey) {
-            return response()->json(['message' => 'OPENAI_API_KEY is not configured.'], 503);
         }
 
         $conversationId = $survey->openai_conversation_id;
