@@ -190,7 +190,7 @@ export default function SurveyForm({ survey }: { survey?: Survey }) {
 
     return (
         <>
-            <Head title={survey ? 'Modifier le survey' : 'Nouveau survey'} />
+            <Head title={effectiveSurveyId ? 'Modifier le survey' : 'Nouveau survey'} />
 
             <form className="space-y-6 p-4" onSubmit={submit}>
                 <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
@@ -209,14 +209,14 @@ export default function SurveyForm({ survey }: { survey?: Survey }) {
                         </Button>
                         <Heading
                             title={
-                                survey ? 'Modifier le survey' : 'Nouveau survey'
+                                effectiveSurveyId ? 'Modifier le survey' : 'Nouveau survey'
                             }
                             description="Composez le questionnaire, personnalisez son thème et configurez sa logique avec SurveyJS."
                         />
                     </div>
                     <Button disabled={processing}>
                         <Check />
-                        {survey ? 'Enregistrer' : 'Créer le survey'}
+                        {effectiveSurveyId ? 'Enregistrer' : 'Créer le survey'}
                     </Button>
                 </div>
 
@@ -388,7 +388,7 @@ export default function SurveyForm({ survey }: { survey?: Survey }) {
                     </Button>
                     <Button disabled={processing}>
                         <Check />
-                        {survey ? 'Enregistrer' : 'Créer le survey'}
+                        {effectiveSurveyId ? 'Enregistrer' : 'Créer le survey'}
                     </Button>
                 </div>
             </form>
