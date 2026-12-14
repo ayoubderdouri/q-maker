@@ -168,11 +168,29 @@ class SurveyController extends Controller
             ]);
         }
 
-        $survey->update([
-            'data' => $request->input('data'),
-            'access_mode' => $request->string('access_mode'),
-            'single_use' => $request->boolean('single_use'),
-        ]);
+        $newData = $request->input('data');
+
+        DB::transaction(function () use ($survey, $newData, $request): void {
+            if (json_encode($survey->data) !== json_encode($newData)) {
+                $nextVersion = ((int) DB::table('survey_versions')
+                    ->where('survey_id', $survey->id)
+                    ->max('version')) + 1;
+
+                DB::table('survey_versions')->insert([
+                    'id' => (string) \Illuminate\Support\Str::uuid(),
+                    'survey_id' => $survey->id,
+                    'version' => $nextVersion,
+                    'data' => json_encode($newData, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                    'created_at' => now(),
+                ]);
+            }
+
+            $survey->update([
+                'data' => $newData,
+                'access_mode' => $request->string('access_mode'),
+                'single_use' => $request->boolean('single_use'),
+            ]);
+        });
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Survey updated.')]);
 
