@@ -5,6 +5,7 @@ namespace App\Services\Ai;
 use App\Models\AiConversation;
 use App\Models\AiMessage;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
 use Throwable;
@@ -42,7 +43,24 @@ class OpenAiService
                 ->withToken($apiKey)
                 ->acceptJson()
                 ->timeout((int) config('ai.openai.timeout'))
-                ->retry(3, 500, fn (Throwable $exception): bool => $exception instanceof ConnectionException, throw: false)
+                ->retry(
+                    3,
+                    500,
+                    function (Throwable $exception): bool {
+                        if ($exception instanceof ConnectionException) {
+                            return true;
+                        }
+
+                        if (! $exception instanceof RequestException) {
+                            return false;
+                        }
+
+                        $status = $exception->response->status();
+
+                        return $status === 429 || $status >= 500;
+                    },
+                    throw: false,
+                )
                 ->post('/responses', [
                     'model' => $model,
                     'instructions' => $instructions,

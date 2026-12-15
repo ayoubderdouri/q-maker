@@ -122,8 +122,7 @@ export default function AiChatPanel({
 
     const selectConversation = async (id: string) => {
         if (
-            conversation &&
-            conversation.draft_revision > 0 &&
+            (conversation?.draft_revision ?? 0) + getDraftRevision() > 0 &&
             !window.confirm(
                 'Remplacer le brouillon actuel par celui de cette conversation ?',
             )

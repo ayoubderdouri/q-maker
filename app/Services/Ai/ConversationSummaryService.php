@@ -20,11 +20,14 @@ class ConversationSummaryService
 
         $toSummarize = $messages->slice(0, max(0, $messages->count() - $recentLimit));
         if ($conversation->summarized_through_message) {
-            $markerIndex = $toSummarize->search(
+            $markerIndex = $messages->search(
                 fn ($message): bool => $message->id === $conversation->summarized_through_message,
             );
             if ($markerIndex !== false) {
-                $toSummarize = $toSummarize->slice($markerIndex + 1);
+                $toSummarize = $messages->slice(
+                    $markerIndex + 1,
+                    max(0, $messages->count() - $recentLimit - ($markerIndex + 1)),
+                );
             }
         }
         $lastMessage = $toSummarize->last();
@@ -42,7 +45,7 @@ class ConversationSummaryService
         $result = $this->openAi->structured(
             $conversation,
             'conversation_summary',
-            'Résume fidèlement cette conversation. Conserve les contraintes, décisions, préférences, sujets de questions et modifications acceptées. N’ajoute aucune information.',
+            'Résume fidèlement cette conversation. Conserve les contraintes de nombre, difficulté, langue et types, les identifiants des questions mentionnées, les décisions et les modifications acceptées. N’ajoute aucune information.',
             [['role' => 'user', 'content' => $history]],
             [
                 'type' => 'object',

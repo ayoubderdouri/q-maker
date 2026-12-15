@@ -25,7 +25,9 @@ class ConversationContextService
 
         $conversation->messages()
             ->where('status', 'completed')
-            ->latest()
+            ->reorder()
+            ->latest('created_at')
+            ->latest('id')
             ->limit(max(4, (int) config('ai.recent_messages')))
             ->get()
             ->reverse()
@@ -39,11 +41,19 @@ class ConversationContextService
         $files = $conversation->files()
             ->where('processing_status', 'completed')
             ->get()
-            ->map(fn ($file): string => "{$file->original_name}:\n{$file->summary}");
+            ->map(fn ($file): string => "{$file->original_name}:\n".mb_substr(
+                (string) ($file->summary ?: $file->extracted_text),
+                0,
+                12000,
+            ));
         if ($files->isNotEmpty()) {
             $input[] = [
                 'role' => 'user',
-                'content' => "Documents de référence traités :\n".$files->implode("\n\n"),
+                'content' => "Documents de référence traités :\n".mb_substr(
+                    $files->implode("\n\n"),
+                    0,
+                    30000,
+                ),
             ];
         }
 
@@ -82,7 +92,18 @@ class ConversationContextService
                         'title' => $element['title'] ?? null,
                         'description' => $element['description'] ?? null,
                         'choices' => $element['choices'] ?? null,
+                        'correctAnswer' => $element['correctAnswer'] ?? null,
                         'isRequired' => $element['isRequired'] ?? null,
+                        'inputType' => $element['inputType'] ?? null,
+                        'validators' => $element['validators'] ?? null,
+                        'visibleIf' => $element['visibleIf'] ?? null,
+                        'enableIf' => $element['enableIf'] ?? null,
+                        'min' => $element['min'] ?? null,
+                        'max' => $element['max'] ?? null,
+                        'rateMin' => $element['rateMin'] ?? null,
+                        'rateMax' => $element['rateMax'] ?? null,
+                        'rateStep' => $element['rateStep'] ?? null,
+                        'placeholder' => $element['placeholder'] ?? null,
                     ], fn (mixed $value): bool => $value !== null);
                 }
                 $walk($element['elements'] ?? null, $page);

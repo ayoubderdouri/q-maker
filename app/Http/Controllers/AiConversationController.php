@@ -7,6 +7,7 @@ use App\Models\AiConversation;
 use App\Models\AiMessage;
 use App\Models\Survey;
 use App\Services\Ai\AiOrchestrator;
+use App\Services\Ai\SurveyOperationService;
 use App\Services\Ai\SurveyVersionService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -42,7 +43,7 @@ class AiConversationController extends Controller
         return response()->json(['conversations' => $conversations]);
     }
 
-    public function store(Request $request): JsonResponse
+    public function store(Request $request, SurveyOperationService $operations): JsonResponse
     {
         Gate::authorize('create', AiConversation::class);
         $validated = $request->validate([
@@ -50,6 +51,7 @@ class AiConversationController extends Controller
             'title' => ['nullable', 'string', 'max:120'],
             'draft_data' => ['required', 'array'],
         ]);
+        $operations->validate($validated['draft_data']);
 
         $surveyId = is_string($validated['survey_id'] ?? null)
             ? $validated['survey_id']
@@ -96,13 +98,17 @@ class AiConversationController extends Controller
         return response()->json([], 204);
     }
 
-    public function syncDraft(Request $request, AiConversation $conversation): JsonResponse
-    {
+    public function syncDraft(
+        Request $request,
+        AiConversation $conversation,
+        SurveyOperationService $operations,
+    ): JsonResponse {
         Gate::authorize('update', $conversation);
         $validated = $request->validate([
             'draft_data' => ['required', 'array'],
             'expected_revision' => ['required', 'integer', 'min:0'],
         ]);
+        $operations->validate($validated['draft_data']);
 
         try {
             $conversation = DB::transaction(function () use ($conversation, $validated): AiConversation {
@@ -187,6 +193,7 @@ class AiConversationController extends Controller
             Log::warning('AI survey operation failed.', [
                 'conversation_id' => $conversation->id,
                 'exception' => $exception::class,
+                'error_message' => $exception->getMessage(),
                 'error_code' => $exception->getCode(),
             ]);
 
