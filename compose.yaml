@@ -1,0 +1,44 @@
+services:
+  app:
+    container_name: q-maker-app
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+      APP_URL: ${APP_URL:?Set APP_URL in .env}
+      LOG_CHANNEL: stderr
+      DB_CONNECTION: mysql
+      DB_HOST: q-maker-mysql
+      DB_PORT: "3306"
+      DB_DATABASE: ${DB_DATABASE:-q-maker}
+      DB_USERNAME: ${DB_USERNAME:-q-maker}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      SESSION_DRIVER: database
+      CACHE_STORE: database
+      QUEUE_CONNECTION: database
+    ports:
+      - "127.0.0.1:8088:80"
+    volumes:
+      - qmaker_storage:/var/www/html/storage
+    networks:
+      - qmaker
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1/up"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
+
+networks:
+  qmaker:
+    name: q-maker_default
+    driver: bridge
+
+volumes:
+  qmaker_storage:
+    name: q-maker_storage
