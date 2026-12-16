@@ -6,6 +6,7 @@ use App\Http\Requests\SurveyRequest;
 use App\Models\Survey;
 use App\Models\SurveySubmission;
 use App\Models\User;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -131,18 +132,6 @@ class SurveyController extends Controller
         ]);
     }
 
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(Survey $survey): Response
-    {
-        Gate::authorize('update', $survey);
-
-        return Inertia::render('surveys/form', [
-            'survey' => $survey->only(['id', 'data', 'access_mode', 'is_published', 'single_use']),
-        ]);
-    }
-
     public function designer(Survey $survey): Response
     {
         Gate::authorize('update', $survey);
@@ -155,7 +144,7 @@ class SurveyController extends Controller
     /**
      * Update the specified resource in storage.
      */
-    public function update(SurveyRequest $request, Survey $survey): RedirectResponse
+    public function update(SurveyRequest $request, Survey $survey): RedirectResponse|JsonResponse
     {
         Gate::authorize('update', $survey);
 
@@ -166,6 +155,10 @@ class SurveyController extends Controller
         $survey->update(array_merge([
             'data' => $request->input('data'),
         ], $request->only(['access_mode', 'single_use'])));
+
+        if ($request->expectsJson()) {
+            return response()->json(['saved' => true]);
+        }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Survey updated.')]);
 

@@ -1,4 +1,12 @@
 import type { SurveyData, SurveyElement } from '@/types';
+import type { ITheme } from 'survey-core';
+
+export function surveyTheme(data: SurveyData): ITheme | undefined {
+    const theme = data.theme;
+    return theme && typeof theme === 'object' && !Array.isArray(theme)
+        ? (theme as ITheme)
+        : undefined;
+}
 
 function text(value: unknown): string | undefined {
     if (typeof value === 'string' && value.trim()) {

@@ -1,5 +1,5 @@
 import { useForm } from '@inertiajs/react';
-import { Check, SlidersHorizontal } from 'lucide-react';
+import { Check, LoaderCircle, SlidersHorizontal } from 'lucide-react';
 import type { FormEvent } from 'react';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
@@ -20,7 +20,7 @@ export default function AccessSettings({ survey }: { survey: Survey }) {
     };
 
     return (
-        <Card>
+        <Card className="gap-4 py-4">
             <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                     <SlidersHorizontal className="size-5" />
@@ -29,10 +29,13 @@ export default function AccessSettings({ survey }: { survey: Survey }) {
             </CardHeader>
             <CardContent>
                 <form onSubmit={submit} className="space-y-3">
-                    <fieldset className="grid gap-3 sm:grid-cols-2">
+                    <fieldset
+                        disabled={form.processing}
+                        className="grid gap-3 sm:grid-cols-2"
+                    >
                         <legend className="sr-only">Mode d’accès</legend>
                         <label
-                            className={`flex cursor-pointer items-start gap-3 rounded-lg border p-4 ${form.data.access_mode === 'public' ? 'border-primary bg-primary/5' : ''}`}
+                            className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 ${form.data.access_mode === 'public' ? 'border-primary bg-primary/5' : ''}`}
                         >
                             <input
                                 type="radio"
@@ -50,12 +53,12 @@ export default function AccessSettings({ survey }: { survey: Survey }) {
                                 </span>
                                 <span className="text-sm text-muted-foreground">
                                     Toute personne disposant du lien peut
-                                    participer.
+                                    participer, sans code.
                                 </span>
                             </span>
                         </label>
                         <label
-                            className={`flex cursor-pointer items-start gap-3 rounded-lg border p-4 ${form.data.access_mode === 'protected' ? 'border-primary bg-primary/5' : ''}`}
+                            className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 ${form.data.access_mode === 'protected' ? 'border-primary bg-primary/5' : ''}`}
                         >
                             <input
                                 type="radio"
@@ -72,16 +75,17 @@ export default function AccessSettings({ survey }: { survey: Survey }) {
                                     Survey protégé
                                 </span>
                                 <span className="text-sm text-muted-foreground">
-                                    Seuls les participants disposant de leur
-                                    code peuvent participer.
+                                    Seuls les participants ajoutés disposant de
+                                    leur code peuvent participer.
                                 </span>
                             </span>
                         </label>
                     </fieldset>
                     <InputError message={form.errors.access_mode} />
-                    <label className="flex items-start gap-3 rounded-lg border p-4">
+                    <label className="flex items-start gap-3 rounded-lg border p-3">
                         <input
                             type="checkbox"
+                            disabled={form.processing}
                             checked={form.data.single_use}
                             onChange={(event) =>
                                 form.setData('single_use', event.target.checked)
@@ -101,9 +105,18 @@ export default function AccessSettings({ survey }: { survey: Survey }) {
                     </label>
                     <InputError message={form.errors.single_use} />
                     <div className="flex justify-end">
-                        <Button type="submit" disabled={form.processing}>
-                            <Check />
-                            Enregistrer les paramètres
+                        <Button
+                            type="submit"
+                            disabled={form.processing || !form.isDirty}
+                        >
+                            {form.processing ? (
+                                <LoaderCircle className="animate-spin" />
+                            ) : (
+                                <Check />
+                            )}
+                            {form.processing
+                                ? 'Enregistrement...'
+                                : 'Enregistrer les paramètres'}
                         </Button>
                     </div>
                 </form>

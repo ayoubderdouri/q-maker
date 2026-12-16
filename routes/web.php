@@ -35,7 +35,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('surveys.participants.destroy');
     Route::post('surveys/{survey}/participants/{participant}/regenerate-code', [SurveyParticipantController::class, 'regenerateCode'])
         ->name('surveys.participants.regenerate-code');
-    Route::resource('surveys', SurveyController::class);
+    Route::resource('surveys', SurveyController::class)->except('edit');
 
     Route::prefix('admin')
         ->name('admin.')

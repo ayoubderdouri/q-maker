@@ -9,6 +9,7 @@ import {
     Palette,
     Pencil,
     Plus,
+    QrCode,
     RefreshCw,
     Search,
     Send,
@@ -16,6 +17,7 @@ import {
     Trash2,
     X,
 } from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
 import { useState, type FormEvent } from 'react';
 import { Model } from 'survey-core';
 import { Survey as SurveyRenderer } from 'survey-react-ui';
@@ -26,6 +28,7 @@ import AccessSettings from '@/components/surveys/access-settings';
 import {
     surveyDescription,
     surveyQuestionCount,
+    surveyTheme,
     surveyTitle,
 } from '@/lib/survey';
 import { Badge } from '@/components/ui/badge';
@@ -44,6 +47,7 @@ import {
     DialogFooter,
     DialogHeader,
     DialogTitle,
+    DialogTrigger,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -103,6 +107,8 @@ export default function SurveyShow({
         useState<SurveyParticipant | null>(null);
     const [model] = useState(() => {
         const surveyModel = new Model(survey.data);
+        const theme = surveyTheme(survey.data);
+        if (theme) surveyModel.applyTheme(theme);
         surveyModel.locale = 'fr';
         surveyModel.mode = 'display';
 
@@ -153,7 +159,7 @@ export default function SurveyShow({
         <>
             <Head title={title} />
 
-            <div className="space-y-6 p-4">
+            <div className="space-y-4 p-4">
                 <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                     <div className="flex items-start gap-3">
                         <Button variant="outline" size="icon" asChild>
@@ -177,12 +183,6 @@ export default function SurveyShow({
                             <Link href={`/surveys/${survey.id}/designer`}>
                                 <Palette />
                                 Designer
-                            </Link>
-                        </Button>
-                        <Button variant="outline" asChild>
-                            <Link href={`/surveys/${survey.id}/edit`}>
-                                <Pencil />
-                                Modifier
                             </Link>
                         </Button>
                         <Button
@@ -236,15 +236,15 @@ export default function SurveyShow({
                 )}
 
                 {survey.is_published && survey.share_url && (
-                    <Card>
-                        <CardContent className="flex flex-col gap-3 pt-6 sm:flex-row sm:items-center">
+                    <Card className="py-4">
+                        <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-center">
                             <div className="min-w-0 flex-1">
                                 <p className="font-medium">Lien de partage</p>
                                 <p className="truncate text-sm text-muted-foreground">
                                     {survey.share_url}
                                 </p>
                             </div>
-                            <div className="flex gap-2">
+                            <div className="flex flex-wrap gap-2">
                                 <Button
                                     variant="outline"
                                     onClick={() => copy(survey.share_url!)}
@@ -252,6 +252,37 @@ export default function SurveyShow({
                                     <Clipboard />
                                     Copier
                                 </Button>
+                                <Dialog>
+                                    <DialogTrigger asChild>
+                                        <Button variant="outline">
+                                            <QrCode />
+                                            QR code
+                                        </Button>
+                                    </DialogTrigger>
+                                    <DialogContent>
+                                        <DialogHeader>
+                                            <DialogTitle>
+                                                QR code du survey
+                                            </DialogTitle>
+                                            <DialogDescription>
+                                                Scannez ce code pour ouvrir le
+                                                lien de partage.
+                                                {survey.access_mode ===
+                                                    'protected' &&
+                                                    ' Un code participant reste nécessaire pour répondre.'}
+                                            </DialogDescription>
+                                        </DialogHeader>
+                                        <div className="flex justify-center">
+                                            <QRCodeSVG
+                                                value={survey.share_url}
+                                                size={200}
+                                                marginSize={4}
+                                                title="QR code du lien de partage"
+                                                className="rounded-lg bg-white"
+                                            />
+                                        </div>
+                                    </DialogContent>
+                                </Dialog>
                                 <Button asChild>
                                     <a
                                         href={survey.share_url}
@@ -283,7 +314,7 @@ export default function SurveyShow({
                                 key={tab}
                                 type="button"
                                 onClick={() => selectTab(tab)}
-                                className={`border-b-2 px-4 py-3 text-sm font-medium whitespace-nowrap transition-colors ${
+                                className={`border-b-2 px-4 py-2 text-sm font-medium whitespace-nowrap transition-colors ${
                                     activeTab === tab
                                         ? 'border-primary text-foreground'
                                         : 'border-transparent text-muted-foreground hover:text-foreground'
@@ -461,34 +492,43 @@ export default function SurveyShow({
                 )}
 
                 {activeTab === 'participants' && (
-                    <div className="space-y-6">
+                    <div className="space-y-4">
                         <AccessSettings survey={survey} />
-                        <Card>
+                        <Card className="gap-4 py-4">
                             <CardHeader className="gap-3 sm:flex-row sm:items-start sm:justify-between">
                                 <div>
                                     <CardTitle>
                                         Participants autorisés
                                     </CardTitle>
                                     <CardDescription>
-                                        Gérez les personnes et leurs codes
-                                        d’accès.
+                                        {survey.access_mode === 'public'
+                                            ? 'Le survey est public : les codes seront nécessaires uniquement en mode protégé.'
+                                            : 'Seuls les participants ajoutés peuvent répondre avec leur code.'}
                                     </CardDescription>
                                 </div>
-                                <BulkParticipantDialog surveyId={survey.id} />
+                                {participants.length > 0 && (
+                                    <BulkParticipantDialog
+                                        surveyId={survey.id}
+                                    />
+                                )}
                             </CardHeader>
                             <CardContent className="space-y-3">
-                                {survey.access_mode === 'public' && (
-                                    <div className="rounded-md border border-dashed p-8 text-center text-sm text-muted-foreground">
-                                        Ce survey est public. Les codes des
-                                        participants seront utilisés lorsqu’il
-                                        sera en mode protégé.
-                                    </div>
-                                )}
                                 {participants.length === 0 ? (
-                                    <div className="rounded-md border border-dashed p-8 text-center text-sm text-muted-foreground">
-                                        {survey.access_mode === 'protected'
-                                            ? 'Ajoutez au moins un participant avant la publication.'
-                                            : 'Aucun participant ajouté.'}
+                                    <div className="flex flex-col items-center gap-3 rounded-md border border-dashed p-5 text-center">
+                                        <div>
+                                            <p className="font-medium">
+                                                Aucun participant ajouté
+                                            </p>
+                                            <p className="text-sm text-muted-foreground">
+                                                {survey.access_mode ===
+                                                'protected'
+                                                    ? 'Ajoutez au moins un participant pour publier ce survey protégé.'
+                                                    : 'Ajoutez des participants pour préparer un accès protégé. Le survey reste ouvert à tous en mode public.'}
+                                            </p>
+                                        </div>
+                                        <BulkParticipantDialog
+                                            surveyId={survey.id}
+                                        />
                                     </div>
                                 ) : (
                                     <div className="overflow-x-auto rounded-md border">

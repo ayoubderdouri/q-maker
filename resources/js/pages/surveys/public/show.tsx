@@ -4,7 +4,7 @@ import { Head, router } from '@inertiajs/react';
 import { useState } from 'react';
 import { Model } from 'survey-core';
 import { Survey as SurveyRenderer } from 'survey-react-ui';
-import { surveyTitle } from '@/lib/survey';
+import { surveyTheme, surveyTitle } from '@/lib/survey';
 import type { Survey } from '@/types';
 
 export default function PublicSurvey({ survey }: { survey: Survey }) {
@@ -12,6 +12,8 @@ export default function PublicSurvey({ survey }: { survey: Survey }) {
     const [error, setError] = useState<string>();
     const [model] = useState(() => {
         const surveyModel = new Model(survey.data);
+        const theme = surveyTheme(survey.data);
+        if (theme) surveyModel.applyTheme(theme);
         surveyModel.locale = 'fr';
         surveyModel.onComplete.add((sender) => {
             setProcessing(true);

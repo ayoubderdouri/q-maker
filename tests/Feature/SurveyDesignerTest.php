@@ -73,4 +73,57 @@ class SurveyDesignerTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page->where('survey.data', $data));
     }
+
+    public function test_survey_is_updated_through_the_designer_instead_of_a_separate_edit_page(): void
+    {
+        $owner = User::factory()->create(['is_active' => true]);
+        $survey = $owner->surveys()->create([
+            'data' => [
+                'title' => 'Avant',
+                'pages' => [['name' => 'page1', 'elements' => [['name' => 'question1', 'type' => 'text']]]],
+            ],
+            'access_mode' => 'public',
+            'single_use' => true,
+        ]);
+        $data = $survey->data;
+        $data['title'] = 'Après';
+        $data['description'] = 'Description modifiée';
+
+        $this->actingAs($owner)
+            ->get(route('surveys.show', $survey).'/edit')
+            ->assertNotFound();
+        $this->get(route('surveys.designer', $survey))->assertOk();
+        $this->put(route('surveys.update', $survey), ['data' => $data])
+            ->assertRedirect(route('surveys.show', $survey));
+
+        $this->assertSame($data, $survey->refresh()->data);
+        $this->assertTrue($survey->single_use);
+    }
+
+    public function test_autosave_returns_json_and_preserves_settings(): void
+    {
+        $owner = User::factory()->create(['is_active' => true]);
+        $survey = $owner->surveys()->create([
+            'data' => ['pages' => [['name' => 'page1', 'elements' => [['name' => 'q1', 'type' => 'text']]]]],
+            'access_mode' => 'protected',
+            'single_use' => true,
+        ]);
+        $data = $survey->data;
+        $data['title'] = 'Enregistré automatiquement';
+        $data['theme'] = ['themeName' => 'default', 'colorPalette' => 'dark'];
+
+        $this->actingAs($owner)->putJson(route('surveys.update', $survey), ['data' => $data])
+            ->assertOk()->assertExactJson(['saved' => true]);
+        $this->assertSame($data, $survey->refresh()->data);
+        $this->assertSame('protected', $survey->access_mode);
+        $this->assertTrue($survey->single_use);
+
+        $this->putJson(route('surveys.update', $survey), ['data' => ['pages' => []]])
+            ->assertUnprocessable()->assertJsonValidationErrors('data');
+        $this->assertSame($data, $survey->refresh()->data);
+
+        $this->actingAs(User::factory()->create(['is_active' => true]))
+            ->putJson(route('surveys.update', $survey), ['data' => $data])
+            ->assertForbidden();
+    }
 }
