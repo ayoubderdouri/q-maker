@@ -88,9 +88,12 @@ class SurveyParticipantController extends Controller
             ->whereIn('id', $validated['participant_ids'])
             ->get();
 
+        $title = data_get($survey->data, 'title', 'Questionnaire');
+        $title = is_string($title) ? $title : 'Questionnaire';
+
         foreach ($participants as $participant) {
             Mail::to($participant->email)->send(new SurveyParticipantInvitation(
-                surveyTitle: (string) data_get($survey->data, 'title', 'Questionnaire'),
+                surveyTitle: $title,
                 participantName: $participant->name,
                 shareUrl: route('surveys.public.show', $survey),
                 accessCode: $participant->access_code,
