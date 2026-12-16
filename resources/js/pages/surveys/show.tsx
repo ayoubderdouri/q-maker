@@ -13,12 +13,14 @@ import {
     RefreshCw,
     Search,
     Send,
+    Copy,
     ShieldCheck,
     Trash2,
     X,
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { useState, type FormEvent } from 'react';
+import { toast } from 'sonner';
 import { Model } from 'survey-core';
 import { Survey as SurveyRenderer } from 'survey-react-ui';
 import AlertError from '@/components/alert-error';
@@ -105,6 +107,8 @@ export default function SurveyShow({
         useState<SurveyParticipant | null>(null);
     const [participantToDelete, setParticipantToDelete] =
         useState<SurveyParticipant | null>(null);
+    const [selectedParticipants, setSelectedParticipants] = useState<string[]>([]);
+    const [sendingInvitations, setSendingInvitations] = useState(false);
     const [model] = useState(() => {
         const surveyModel = new Model(survey.data);
         const theme = surveyTheme(survey.data);
@@ -126,8 +130,44 @@ export default function SurveyShow({
         );
     };
 
-    const copy = async (value: string) => {
-        await navigator.clipboard.writeText(value);
+    const copy = async (value: string, label = 'Lien') => {
+        try {
+            await navigator.clipboard.writeText(value);
+            toast.success(`${label} copié dans le presse-papiers.`);
+        } catch {
+            toast.error('Impossible de copier. Vérifiez les permissions du navigateur.');
+        }
+    };
+
+    const sendInvitations = () => {
+        if (!survey.is_published) {
+            toast.error('Publiez le survey avant d’envoyer les invitations.');
+            return;
+        }
+        if (selectedParticipants.length === 0 || sendingInvitations) return;
+
+        setSendingInvitations(true);
+        router.post(
+            `/surveys/${survey.id}/participants/send-invitations`,
+            { participant_ids: selectedParticipants },
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    toast.success('Les invitations ont été envoyées.');
+                    setSelectedParticipants([]);
+                },
+                onError: (formErrors) => {
+                    toast.error(Object.values(formErrors)[0] ?? 'Échec de l’envoi des invitations.');
+                },
+                onFinish: () => setSendingInvitations(false),
+            },
+        );
+    };
+
+    const toggleParticipant = (id: string, checked: boolean) => {
+        setSelectedParticipants((current) =>
+            checked ? [...current, id] : current.filter((item) => item !== id),
+        );
     };
 
     const submitResponseSearch = (event: FormEvent) => {
@@ -247,7 +287,7 @@ export default function SurveyShow({
                             <div className="flex flex-wrap gap-2">
                                 <Button
                                     variant="outline"
-                                    onClick={() => copy(survey.share_url!)}
+                                    onClick={() => void copy(survey.share_url!, 'Lien de partage')}
                                 >
                                     <Clipboard />
                                     Copier
@@ -513,6 +553,25 @@ export default function SurveyShow({
                                 )}
                             </CardHeader>
                             <CardContent className="space-y-3">
+                                {participants.length > 0 && (
+                                    <div className="flex flex-col gap-2 rounded-lg border bg-muted/20 p-3 sm:flex-row sm:items-center sm:justify-between">
+                                        <div className="flex items-center gap-2 text-sm">
+                                            <span className="font-medium">{selectedParticipants.length} sélectionné(s)</span>
+                                            {!survey.is_published && (
+                                                <span className="text-xs text-muted-foreground">Publication requise pour envoyer les invitations.</span>
+                                            )}
+                                        </div>
+                                        <Button
+                                            type="button"
+                                            size="sm"
+                                            onClick={sendInvitations}
+                                            disabled={!survey.is_published || selectedParticipants.length === 0 || sendingInvitations}
+                                        >
+                                            <Send />
+                                            {sendingInvitations ? 'Envoi...' : 'Envoyer les invitations'}
+                                        </Button>
+                                    </div>
+                                )}
                                 {participants.length === 0 ? (
                                     <div className="flex flex-col items-center gap-3 rounded-md border border-dashed p-5 text-center">
                                         <div>
@@ -535,6 +594,14 @@ export default function SurveyShow({
                                         <table className="w-full min-w-[760px] text-sm">
                                             <thead className="bg-muted/50 text-left">
                                                 <tr>
+                                                    <th className="w-10 px-3 py-3">
+                                                        <input
+                                                            type="checkbox"
+                                                            aria-label="Sélectionner tous les participants"
+                                                            checked={participants.length > 0 && selectedParticipants.length === participants.length}
+                                                            onChange={(event) => setSelectedParticipants(event.target.checked ? participants.map((p) => p.id) : [])}
+                                                        />
+                                                    </th>
                                                     <th className="px-4 py-3 font-medium">
                                                         Participant
                                                     </th>
@@ -558,6 +625,14 @@ export default function SurveyShow({
                                                         <tr
                                                             key={participant.id}
                                                         >
+                                                            <td className="px-3 py-3">
+                                                                <input
+                                                                    type="checkbox"
+                                                                    aria-label={`Sélectionner ${participant.name}`}
+                                                                    checked={selectedParticipants.includes(participant.id)}
+                                                                    onChange={(event) => toggleParticipant(participant.id, event.target.checked)}
+                                                                />
+                                                            </td>
                                                             <td className="px-4 py-3">
                                                                 <p className="font-medium">
                                                                     {
@@ -571,20 +646,20 @@ export default function SurveyShow({
                                                                 </p>
                                                             </td>
                                                             <td className="px-4 py-3">
-                                                                <button
-                                                                    type="button"
-                                                                    className="rounded bg-muted px-2 py-1 font-mono font-medium underline-offset-4 hover:underline"
-                                                                    onClick={() =>
-                                                                        copy(
-                                                                            participant.access_code,
-                                                                        )
-                                                                    }
-                                                                    title="Copier le code"
-                                                                >
-                                                                    {
-                                                                        participant.access_code
-                                                                    }
-                                                                </button>
+                                                                <div className="flex items-center gap-2">
+                                                                    <code className="rounded bg-muted px-2 py-1 font-mono text-xs">{participant.access_code}</code>
+                                                                    <Button
+                                                                        type="button"
+                                                                        variant="ghost"
+                                                                        size="icon"
+                                                                        className="size-8"
+                                                                        onClick={() => void copy(participant.access_code, 'Code d’accès')}
+                                                                        aria-label={`Copier le code de ${participant.name}`}
+                                                                        title="Copier le code"
+                                                                    >
+                                                                        <Copy className="size-4" />
+                                                                    </Button>
+                                                                </div>
                                                             </td>
                                                             <td className="px-4 py-3 text-muted-foreground">
                                                                 {formatDate(

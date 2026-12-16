@@ -37,6 +37,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('surveys.access-settings.update');
     Route::post('surveys/{survey}/participants', [SurveyParticipantController::class, 'store'])
         ->name('surveys.participants.store');
+    Route::post('surveys/{survey}/participants/send-invitations', [SurveyParticipantController::class, 'sendInvitations'])
+        ->name('surveys.participants.send-invitations');
     Route::match(['put', 'patch'], 'surveys/{survey}/participants/{participant}', [SurveyParticipantController::class, 'update'])
         ->name('surveys.participants.update');
     Route::delete('surveys/{survey}/participants/{participant}', [SurveyParticipantController::class, 'destroy'])

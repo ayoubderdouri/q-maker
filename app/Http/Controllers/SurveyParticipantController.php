@@ -7,6 +7,11 @@ use App\Http\Requests\UpdateSurveyParticipantRequest;
 use App\Models\Survey;
 use App\Models\SurveyParticipant;
 use App\Support\SurveyAccessCodes;
+use App\Mail\SurveyParticipantInvitation;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
@@ -52,6 +57,52 @@ class SurveyParticipantController extends Controller
 
         $count = count($participants);
         $this->success(trans_choice(':count participant added.|:count participants added.', $count, [
+            'count' => $count,
+        ]));
+
+        return back();
+    }
+
+
+    public function sendInvitations(Request $request, Survey $survey): RedirectResponse
+    {
+        Gate::authorize('update', $survey);
+
+        if (! $survey->is_published) {
+            throw ValidationException::withMessages([
+                'survey' => 'Publiez le survey avant d’envoyer les invitations.',
+            ]);
+        }
+
+        $validated = $request->validate([
+            'participant_ids' => ['required', 'array', 'min:1', 'max:100'],
+            'participant_ids.*' => [
+                'required',
+                'uuid',
+                'distinct',
+                Rule::exists('survey_participants', 'id')->where('survey_id', $survey->id),
+            ],
+        ]);
+
+        $participants = $survey->participants()
+            ->whereIn('id', $validated['participant_ids'])
+            ->get();
+
+        $title = data_get($survey->data, 'title', 'Questionnaire');
+        $title = is_string($title) ? $title : 'Questionnaire';
+
+        foreach ($participants as $participant) {
+            Mail::to($participant->email)->send(new SurveyParticipantInvitation(
+                surveyTitle: $title,
+                participantName: $participant->name,
+                shareUrl: route('surveys.public.show', $survey),
+                accessCode: $participant->access_code,
+                accessMode: $survey->access_mode,
+            ));
+        }
+
+        $count = $participants->count();
+        $this->success(trans_choice(':count invitation envoyée.|:count invitations envoyées.', $count, [
             'count' => $count,
         ]));
 
