@@ -583,17 +583,19 @@ export default function SurveyDesigner({ survey }: { survey: Survey }) {
         }
     };
 
-    // Add the custom AI Assistant tab independently from toolbar actions
+    // Register the custom tab only once. React StrictMode replays effects in
+    // development while preserving refs, so this guard prevents duplicate tabs.
+    const aiTabRegistered = useRef(false);
+
     useEffect(() => {
+        if (aiTabRegistered.current) return;
+
         const aiChatPlugin = {
             activate: () => {},
             deactivate: () => true,
             model: new Base(),
         };
 
-        // React StrictMode peut exécuter setup -> cleanup -> setup en développement.
-        // Retirer l'onglet au cleanup évite d'enregistrer plusieurs instances.
-        creator.removeTab("custom-ai-chat");
         creator.addTab({
             name: "custom-ai-chat",
             plugin: aiChatPlugin,
@@ -602,9 +604,7 @@ export default function SurveyDesigner({ survey }: { survey: Survey }) {
             index: 1,
         });
 
-        return () => {
-            creator.removeTab("custom-ai-chat");
-        };
+        aiTabRegistered.current = true;
     }, [creator]);
 
     // Add custom actions to SurveyJS toolbar
