@@ -1,34 +1,294 @@
 import "survey-core/i18n/english";
 import "survey-creator-core/i18n/english";
 
-import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Head, Link, router } from "@inertiajs/react";
-import { Action } from "survey-core";
-import { ArrowLeft, Check, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { Action, Base } from "survey-core";
+import { ArrowLeft, Check } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
 import type { TabJsonEditorBasePlugin } from "survey-creator-core";
 import { SurveyCreator, SurveyCreatorComponent } from "survey-creator-react";
+import { ReactElementFactory } from "survey-react-ui";
 import { toast } from "sonner";
 
 import Heading from "@/components/heading";
 import InputError from "@/components/input-error";
 import { Button } from "@/components/ui/button";
-import {
-    Dialog,
-    DialogHeader,
-    DialogOverlay,
-    DialogPortal,
-    DialogTitle,
-} from "@/components/ui/dialog";
 import { surveyTheme } from "@/lib/survey";
 import type { Survey } from "@/types";
+
+type AiVersion = {
+    id: string;
+    version: number;
+    data: Record<string, unknown>;
+    prompt: string | null;
+    source_type: string;
+    created_at: string | null;
+};
+
+function AiAssistantTab({ creator }: { creator: SurveyCreator & { qMakerSurvey: Survey } }) {
+    const survey = creator.qMakerSurvey;
+    const [prompt, setPrompt] = useState("");
+    const [document, setDocument] = useState<File | null>(null);
+    const [generated, setGenerated] = useState<Record<string, unknown> | null>(null);
+    const [sourceType, setSourceType] = useState("prompt");
+    const [generating, setGenerating] = useState(false);
+    const [versions, setVersions] = useState<AiVersion[]>([]);
+    const [loadingVersions, setLoadingVersions] = useState(true);
+
+    const csrfToken = () => {
+        const token = documentCookieToken();
+        if (!token) throw new Error("Session expirée. Actualisez la page.");
+        return token;
+    };
+
+    const requestHeaders = () => ({
+        Accept: "application/json",
+        "X-XSRF-TOKEN": csrfToken(),
+        "X-Requested-With": "XMLHttpRequest",
+    });
+
+    useEffect(() => {
+        const loadVersions = async () => {
+            try {
+                const response = await fetch(`/surveys/${survey.id}/versions`, {
+                    credentials: "same-origin",
+                    headers: requestHeaders(),
+                });
+                if (response.ok) {
+                    const body = await response.json();
+                    setVersions(body.versions ?? []);
+                }
+            } finally {
+                setLoadingVersions(false);
+            }
+        };
+        void loadVersions();
+    }, [survey.id]);
+
+    const generate = async () => {
+        if (!prompt.trim() && !document) {
+            toast.error("Ajoutez un prompt ou un document.");
+            return;
+        }
+
+        setGenerating(true);
+        try {
+            const form = new FormData();
+            if (prompt.trim()) form.append("prompt", prompt.trim());
+            if (document) form.append("document", document);
+
+            const response = await fetch(`/surveys/${survey.id}/ai/generate`, {
+                method: "POST",
+                credentials: "same-origin",
+                headers: requestHeaders(),
+                body: form,
+            });
+            const body = await response.json();
+            if (!response.ok) throw new Error(body.message ?? "La génération a échoué.");
+
+            setGenerated(body.data);
+            setSourceType(body.source_type);
+            toast.success("Survey généré.");
+        } catch (error) {
+            toast.error(error instanceof Error ? error.message : "La génération a échoué.");
+        } finally {
+            setGenerating(false);
+        }
+    };
+
+    const apply = async () => {
+        if (!generated) return;
+        if (!window.confirm("Appliquer cette génération au Designer ?")) return;
+
+        try {
+            const response = await fetch(`/surveys/${survey.id}/ai/apply`, {
+                method: "POST",
+                credentials: "same-origin",
+                headers: {
+                    ...requestHeaders(),
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify({
+                    data: generated,
+                    prompt: prompt.trim() || null,
+                    source_type: sourceType,
+                }),
+            });
+            const body = await response.json();
+            if (!response.ok) throw new Error(body.message ?? "L’application a échoué.");
+
+            creator.JSON = generated;
+            creator.applyPendingChanges();
+            creator.switchTab("designer");
+            toast.success(`Génération appliquée (version ${body.version}).`);
+            setGenerated(null);
+
+            const versionsResponse = await fetch(`/surveys/${survey.id}/versions`, {
+                credentials: "same-origin",
+                headers: requestHeaders(),
+            });
+            if (versionsResponse.ok) {
+                const versionsBody = await versionsResponse.json();
+                setVersions(versionsBody.versions ?? []);
+            }
+        } catch (error) {
+            toast.error(error instanceof Error ? error.message : "L’application a échoué.");
+        }
+    };
+
+    const restore = async (version: AiVersion) => {
+        if (!window.confirm(`Restaurer la version ${version.version} ?`)) return;
+        try {
+            const response = await fetch(`/surveys/${survey.id}/versions/${version.id}/restore`, {
+                method: "POST",
+                credentials: "same-origin",
+                headers: requestHeaders(),
+            });
+            const body = await response.json();
+            if (!response.ok) throw new Error(body.message ?? "La restauration a échoué.");
+
+            creator.JSON = body.data;
+            creator.applyPendingChanges();
+            toast.success(`Version ${version.version} restaurée.`);
+            const versionsResponse = await fetch(`/surveys/${survey.id}/versions`, {
+                credentials: "same-origin",
+                headers: requestHeaders(),
+            });
+            if (versionsResponse.ok) {
+                const versionsBody = await versionsResponse.json();
+                setVersions(versionsBody.versions ?? []);
+            }
+        } catch (error) {
+            toast.error(error instanceof Error ? error.message : "La restauration a échoué.");
+        }
+    };
+
+    const questionCount = generated
+        ? countSurveyElements(generated.pages as unknown[] | undefined, generated.elements as unknown[] | undefined)
+        : 0;
+
+    return (
+        <div className="mx-auto grid max-w-5xl gap-6 p-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+            <section className="space-y-4">
+                <div>
+                    <h2 className="text-lg font-semibold">Assistant IA</h2>
+                    <p className="text-sm text-muted-foreground">
+                        Générez ou transformez un questionnaire avec un prompt et/ou un document.
+                    </p>
+                </div>
+
+                <label className="block space-y-2">
+                    <span className="text-sm font-medium">Prompt</span>
+                    <textarea
+                        className="min-h-28 w-full rounded-md border bg-background p-3 text-sm"
+                        value={prompt}
+                        onChange={(event) => setPrompt(event.target.value)}
+                        placeholder="Créer un questionnaire de satisfaction de 10 questions..."
+                    />
+                </label>
+
+                <label className="block space-y-2">
+                    <span className="text-sm font-medium">Document source</span>
+                    <input
+                        className="block w-full rounded-md border p-2 text-sm"
+                        type="file"
+                        accept=".pdf,.docx,.txt,application/pdf,text/plain"
+                        onChange={(event) => setDocument(event.target.files?.[0] ?? null)}
+                    />
+                </label>
+
+                <Button type="button" onClick={() => void generate()} disabled={generating}>
+                    {generating ? "Génération..." : "Générer le survey"}
+                </Button>
+
+                {generated && (
+                    <div className="space-y-3 rounded-lg border p-4">
+                        <div className="flex items-center justify-between gap-3">
+                            <div>
+                                <h3 className="font-medium">Survey généré</h3>
+                                <p className="text-sm text-muted-foreground">
+                                    {questionCount} questions · JSON valide
+                                </p>
+                            </div>
+                            <Button type="button" onClick={() => void apply()}>
+                                Appliquer au Designer
+                            </Button>
+                        </div>
+                        <pre className="max-h-72 overflow-auto rounded bg-muted p-3 text-xs">
+                            {JSON.stringify(generated, null, 2)}
+                        </pre>
+                    </div>
+                )}
+            </section>
+
+            <aside className="space-y-3">
+                <h3 className="font-medium">Historique des versions</h3>
+                {loadingVersions && <p className="text-sm text-muted-foreground">Chargement...</p>}
+                {!loadingVersions && versions.length === 0 && (
+                    <p className="text-sm text-muted-foreground">Aucune génération IA.</p>
+                )}
+                {versions.map((version) => (
+                    <div key={version.id} className="rounded-lg border p-3">
+                        <div className="flex items-start justify-between gap-2">
+                            <div>
+                                <p className="font-medium">Version {version.version}</p>
+                                <p className="text-xs text-muted-foreground">
+                                    {version.source_type === "restore"
+                                        ? "Restauration"
+                                        : "Génération IA"}
+                                </p>
+                            </div>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => void restore(version)}
+                            >
+                                Restaurer
+                            </Button>
+                        </div>
+                    </div>
+                ))}
+            </aside>
+        </div>
+    );
+}
+
+function documentCookieToken(): string | undefined {
+    const value = document.cookie
+        .split("; ")
+        .find((cookie) => cookie.startsWith("XSRF-TOKEN="))
+        ?.slice("XSRF-TOKEN=".length);
+
+    return value ? decodeURIComponent(value) : undefined;
+}
+
+function countSurveyElements(pages?: unknown[], elements?: unknown[]): number {
+    const countArray = (items: unknown[] = []): number =>
+        items.reduce<number>((count, item) => {
+            if (!item || typeof item !== "object") return count;
+            const element = item as Record<string, unknown>;
+            const nested = countArray(element.elements as unknown[] | undefined);
+            return count + (typeof element.type === "string" ? 1 : 0) + nested;
+        }, 0);
+
+    return countArray(elements) + (pages ?? []).reduce<number>((count, page) => {
+        if (!page || typeof page !== "object") return count;
+        const pageValue = page as Record<string, unknown>;
+        return count + countArray(pageValue.elements as unknown[] | undefined);
+    }, 0);
+}
+
+ReactElementFactory.Instance.registerElement(
+    "svc-tab-ai-chat",
+    (props) => React.createElement(AiAssistantTab, props),
+);
 
 export default function SurveyDesigner({ survey }: { survey: Survey }) {
     const designerRef = useRef<HTMLDivElement>(null);
 
     const [isFullscreen, setIsFullscreen] = useState(false);
     const [autoSave, setAutoSave] = useState(true);
-    const [chatOpen, setChatOpen] = useState(false);
     const [processing, setProcessing] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -51,6 +311,7 @@ export default function SurveyDesigner({ survey }: { survey: Survey }) {
 
         const theme = surveyTheme(survey.data);
         if (theme) model.theme = theme;
+        (model as SurveyCreator & { qMakerSurvey: Survey }).qMakerSurvey = survey;
 
         return model;
     });
@@ -291,6 +552,23 @@ export default function SurveyDesigner({ survey }: { survey: Survey }) {
         }
     };
 
+    // Add the custom AI Assistant tab independently from toolbar actions
+    useEffect(() => {
+        const aiChatPlugin = {
+            activate: () => {},
+            deactivate: () => true,
+            model: new Base(),
+        };
+
+        creator.addTab({
+            name: "custom-ai-chat",
+            plugin: aiChatPlugin,
+            title: "Assistant IA",
+            componentName: "svc-tab-ai-chat",
+            index: 1,
+        });
+    }, [creator]);
+
     // Add custom actions to SurveyJS toolbar
     useEffect(() => {
         const fullscreenAction = new Action({
@@ -311,14 +589,6 @@ export default function SurveyDesigner({ survey }: { survey: Survey }) {
             iconName: "icon-save-24x24",
             showTitle: false,
             action: toggleAutoSave,
-        });
-
-        creator.addTab({
-            name: "custom-ai-chat",
-            plugin: aiChatPlugin,
-            title: "Chat avec l’IA",
-            componentName: "svc-tab-ai-chat",
-            index: 1,
         });
 
         const actions = [fullscreenAction, autoSaveAction];
@@ -421,28 +691,6 @@ export default function SurveyDesigner({ survey }: { survey: Survey }) {
                         />
                     </div>
 
-                    {/* AI Chat Modal */}
-                    <Dialog open={chatOpen} onOpenChange={setChatOpen}>
-                        <DialogPortal container={designerRef.current}>
-                            <DialogOverlay className="z-[200]" />
-
-                            <DialogPrimitive.Content
-                                aria-describedby={undefined}
-                                className="fixed top-1/2 left-1/2 z-[201] grid w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 rounded-lg border bg-background p-6 shadow-lg"
-                            >
-                                <DialogHeader>
-                                    <DialogTitle>Chat avec l’IA</DialogTitle>
-                                </DialogHeader>
-
-                                <DialogPrimitive.Close
-                                    className="absolute top-4 right-4 rounded-sm opacity-70 hover:opacity-100"
-                                    aria-label="Fermer"
-                                >
-                                    <X className="size-4" />
-                                </DialogPrimitive.Close>
-                            </DialogPrimitive.Content>
-                        </DialogPortal>
-                    </Dialog>
                 </div>
 
                 {/* Bottom actions */}

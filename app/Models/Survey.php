@@ -77,4 +77,12 @@ class Survey extends Model
     {
         return $this->hasMany(SurveySubmission::class);
     }
+
+    /**
+     * @return HasMany<SurveyVersion, $this>
+     */
+    public function versions(): HasMany
+    {
+        return $this->hasMany(SurveyVersion::class);
+    }
 }

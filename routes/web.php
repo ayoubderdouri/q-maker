@@ -23,6 +23,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::inertia('dashboard', 'dashboard')->name('dashboard');
     Route::post('surveys/{survey}/publish', [SurveyController::class, 'publish'])
         ->name('surveys.publish');
+    Route::post('surveys/{survey}/ai/generate', [SurveyController::class, 'generateAiSurvey'])
+        ->name('surveys.ai.generate');
+    Route::post('surveys/{survey}/ai/apply', [SurveyController::class, 'applyAiSurvey'])
+        ->name('surveys.ai.apply');
+    Route::get('surveys/{survey}/versions', [SurveyController::class, 'surveyVersions'])
+        ->name('surveys.versions.index');
+    Route::post('surveys/{survey}/versions/{version}/restore', [SurveyController::class, 'restoreSurveyVersion'])
+        ->name('surveys.versions.restore');
     Route::get('surveys/{survey}/designer', [SurveyController::class, 'designer'])
         ->name('surveys.designer');
     Route::patch('surveys/{survey}/access-settings', [SurveyController::class, 'updateAccessSettings'])

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Models\SurveyVersion;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Permission\Models\Role;
@@ -125,5 +126,62 @@ class SurveyDesignerTest extends TestCase
         $this->actingAs(User::factory()->create(['is_active' => true]))
             ->putJson(route('surveys.update', $survey), ['data' => $data])
             ->assertForbidden();
+    }
+
+    public function test_ai_generation_can_be_applied_and_versions_can_be_restored(): void
+    {
+        $owner = User::factory()->create(['is_active' => true]);
+        $survey = $owner->surveys()->create([
+            'data' => [
+                'title' => 'Avant',
+                'pages' => [['name' => 'page1', 'elements' => [['name' => 'q1', 'type' => 'text']]]],
+            ],
+            'access_mode' => 'public',
+            'single_use' => false,
+        ]);
+        $generated = [
+            'title' => 'Après',
+            'pages' => [['name' => 'page1', 'elements' => [['name' => 'q2', 'type' => 'rating', 'title' => 'Note']]]],
+        ];
+
+        $this->actingAs($owner)
+            ->postJson(route('surveys.ai.apply', $survey), [
+                'data' => $generated,
+                'prompt' => 'Créer une question de satisfaction',
+                'source_type' => 'prompt',
+            ])
+            ->assertOk()
+            ->assertJsonPath('saved', true)
+            ->assertJsonPath('version', 1);
+
+        $this->assertSame($generated, $survey->refresh()->data);
+        $this->assertDatabaseHas('survey_versions', [
+            'survey_id' => $survey->id,
+            'version' => 1,
+            'source_type' => 'prompt',
+        ]);
+
+        $version = SurveyVersion::where('survey_id', $survey->id)->firstOrFail();
+        $this->postJson(route('surveys.versions.restore', [$survey, $version]))
+            ->assertOk()
+            ->assertJsonPath('saved', true)
+            ->assertJsonPath('version', 2);
+        $this->assertSame($generated, $survey->refresh()->data);
+    }
+
+    public function test_ai_generation_requires_configured_openai_key(): void
+    {
+        config(['services.openai.key' => null]);
+        $owner = User::factory()->create(['is_active' => true]);
+        $survey = $owner->surveys()->create([
+            'data' => ['pages' => [['name' => 'page1', 'elements' => [['name' => 'q1', 'type' => 'text']]]]],
+            'access_mode' => 'public',
+            'single_use' => false,
+        ]);
+
+        $this->actingAs($owner)
+            ->postJson(route('surveys.ai.generate', $survey), ['prompt' => 'Créer un sondage'])
+            ->assertStatus(503)
+            ->assertJsonFragment(['message' => 'OPENAI_API_KEY n’est pas configurée.']);
     }
 }
