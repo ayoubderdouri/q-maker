@@ -27,10 +27,9 @@ RUN composer dump-autoload --no-dev --classmap-authoritative --no-interaction
 # Frontend build: Wayfinder requires PHP and the Laravel vendor directory.
 FROM php-base AS frontend
 
-COPY --from=node:24-bookworm-slim /usr/local/bin/node /usr/local/bin/node
-COPY --from=node:24-bookworm-slim /usr/local/bin/npm /usr/local/bin/npm
-COPY --from=node:24-bookworm-slim /usr/local/bin/npx /usr/local/bin/npx
-COPY --from=node:24-bookworm-slim /usr/local/lib/node_modules /usr/local/lib/node_modules
+# Copy the complete Node installation so npm's CLI and its relative modules
+# remain together (copying only /usr/local/bin/npm breaks its ../lib/cli.js path).
+COPY --from=node:24-bookworm-slim /usr/local/ /usr/local/
 
 WORKDIR /app
 
