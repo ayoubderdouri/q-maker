@@ -1,12 +1,12 @@
 <?php
 
-namespace App\\Mail;
+namespace App\Mail;
 
-use Illuminate\\Bus\\Queueable;
-use Illuminate\\Mail\\Mailable;
-use Illuminate\\Mail\\Mailables\\Content;
-use Illuminate\\Mail\\Mailables\\Envelope;
-use Illuminate\\Queue\\SerializesModels;
+use Illuminate\Bus\Queueable;
+use Illuminate\Mail\Mailable;
+use Illuminate\Mail\Mailables\Content;
+use Illuminate\Mail\Mailables\Envelope;
+use Illuminate\Queue\SerializesModels;
 
 class SurveyParticipantInvitation extends Mailable
 {
@@ -27,8 +27,6 @@ class SurveyParticipantInvitation extends Mailable
 
     public function content(): Content
     {
-        return new Content(
-            view: 'emails.survey-participant-invitation',
-        );
+        return new Content(view: 'emails.survey-participant-invitation');
     }
 }
