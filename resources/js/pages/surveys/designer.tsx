@@ -25,11 +25,17 @@ type AiVersion = {
     created_at: string | null;
 };
 
-function AiAssistantTab({ creator }: { creator: SurveyCreator & { qMakerSurvey: Survey } }) {
+function AiAssistantTab({
+    creator,
+}: {
+    creator: SurveyCreator & { qMakerSurvey: Survey };
+}) {
     const survey = creator.qMakerSurvey;
     const [prompt, setPrompt] = useState("");
     const [document, setDocument] = useState<File | null>(null);
-    const [generated, setGenerated] = useState<Record<string, unknown> | null>(null);
+    const [generated, setGenerated] = useState<Record<string, unknown> | null>(
+        null,
+    );
     const [sourceType, setSourceType] = useState("prompt");
     const [generating, setGenerating] = useState(false);
     const [versions, setVersions] = useState<AiVersion[]>([]);
@@ -84,13 +90,18 @@ function AiAssistantTab({ creator }: { creator: SurveyCreator & { qMakerSurvey: 
                 body: form,
             });
             const body = await response.json();
-            if (!response.ok) throw new Error(body.message ?? "La génération a échoué.");
+            if (!response.ok)
+                throw new Error(body.message ?? "La génération a échoué.");
 
             setGenerated(body.data);
             setSourceType(body.source_type);
             toast.success("Survey généré.");
         } catch (error) {
-            toast.error(error instanceof Error ? error.message : "La génération a échoué.");
+            toast.error(
+                error instanceof Error
+                    ? error.message
+                    : "La génération a échoué.",
+            );
         } finally {
             setGenerating(false);
         }
@@ -115,7 +126,8 @@ function AiAssistantTab({ creator }: { creator: SurveyCreator & { qMakerSurvey: 
                 }),
             });
             const body = await response.json();
-            if (!response.ok) throw new Error(body.message ?? "L’application a échoué.");
+            if (!response.ok)
+                throw new Error(body.message ?? "L’application a échoué.");
 
             creator.JSON = generated;
             creator.applyPendingChanges();
@@ -123,48 +135,70 @@ function AiAssistantTab({ creator }: { creator: SurveyCreator & { qMakerSurvey: 
             toast.success(`Génération appliquée (version ${body.version}).`);
             setGenerated(null);
 
-            const versionsResponse = await fetch(`/surveys/${survey.id}/versions`, {
-                credentials: "same-origin",
-                headers: requestHeaders(),
-            });
+            const versionsResponse = await fetch(
+                `/surveys/${survey.id}/versions`,
+                {
+                    credentials: "same-origin",
+                    headers: requestHeaders(),
+                },
+            );
             if (versionsResponse.ok) {
                 const versionsBody = await versionsResponse.json();
                 setVersions(versionsBody.versions ?? []);
             }
         } catch (error) {
-            toast.error(error instanceof Error ? error.message : "L’application a échoué.");
+            toast.error(
+                error instanceof Error
+                    ? error.message
+                    : "L’application a échoué.",
+            );
         }
     };
 
     const restore = async (version: AiVersion) => {
-        if (!window.confirm(`Restaurer la version ${version.version} ?`)) return;
+        if (!window.confirm(`Restaurer la version ${version.version} ?`))
+            return;
         try {
-            const response = await fetch(`/surveys/${survey.id}/versions/${version.id}/restore`, {
-                method: "POST",
-                credentials: "same-origin",
-                headers: requestHeaders(),
-            });
+            const response = await fetch(
+                `/surveys/${survey.id}/versions/${version.id}/restore`,
+                {
+                    method: "POST",
+                    credentials: "same-origin",
+                    headers: requestHeaders(),
+                },
+            );
             const body = await response.json();
-            if (!response.ok) throw new Error(body.message ?? "La restauration a échoué.");
+            if (!response.ok)
+                throw new Error(body.message ?? "La restauration a échoué.");
 
             creator.JSON = body.data;
             creator.applyPendingChanges();
             toast.success(`Version ${version.version} restaurée.`);
-            const versionsResponse = await fetch(`/surveys/${survey.id}/versions`, {
-                credentials: "same-origin",
-                headers: requestHeaders(),
-            });
+            const versionsResponse = await fetch(
+                `/surveys/${survey.id}/versions`,
+                {
+                    credentials: "same-origin",
+                    headers: requestHeaders(),
+                },
+            );
             if (versionsResponse.ok) {
                 const versionsBody = await versionsResponse.json();
                 setVersions(versionsBody.versions ?? []);
             }
         } catch (error) {
-            toast.error(error instanceof Error ? error.message : "La restauration a échoué.");
+            toast.error(
+                error instanceof Error
+                    ? error.message
+                    : "La restauration a échoué.",
+            );
         }
     };
 
     const questionCount = generated
-        ? countSurveyElements(generated.pages as unknown[] | undefined, generated.elements as unknown[] | undefined)
+        ? countSurveyElements(
+              generated.pages as unknown[] | undefined,
+              generated.elements as unknown[] | undefined,
+          )
         : 0;
 
     return (
@@ -172,19 +206,26 @@ function AiAssistantTab({ creator }: { creator: SurveyCreator & { qMakerSurvey: 
             <section className="min-w-0 space-y-5">
                 <div className="flex items-start gap-3 rounded-xl border bg-card p-4">
                     <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                        <span className="text-lg" aria-hidden="true">✦</span>
+                        <span className="text-lg" aria-hidden="true">
+                            ✦
+                        </span>
                     </div>
                     <div className="min-w-0">
-                        <h2 className="font-semibold">Créer avec l’intelligence artificielle</h2>
+                        <h2 className="font-semibold">
+                            Créer avec l’intelligence artificielle
+                        </h2>
                         <p className="mt-1 text-sm text-muted-foreground">
-                            Décrivez votre besoin ou importez un document. Vous pourrez vérifier le résultat avant de l’appliquer.
+                            Décrivez votre besoin ou importez un document. Vous
+                            pourrez vérifier le résultat avant de l’appliquer.
                         </p>
                     </div>
                 </div>
 
                 <div className="space-y-4 rounded-xl border bg-card p-4 md:p-5">
                     <label className="block space-y-2">
-                        <span className="text-sm font-medium">Votre instruction</span>
+                        <span className="text-sm font-medium">
+                            Votre instruction
+                        </span>
                         <textarea
                             className="min-h-36 w-full resize-y rounded-lg border bg-background p-3 text-sm outline-none transition focus-visible:ring-2 focus-visible:ring-ring"
                             value={prompt}
@@ -192,33 +233,64 @@ function AiAssistantTab({ creator }: { creator: SurveyCreator & { qMakerSurvey: 
                             placeholder="Ex. : Créer un questionnaire de satisfaction de 10 questions avec une échelle de 1 à 5..."
                         />
                         <span className="block text-xs text-muted-foreground">
-                            Précisez le thème, le public cible, le nombre de questions et le type de réponses souhaité.
+                            Précisez le thème, le public cible, le nombre de
+                            questions et le type de réponses souhaité.
                         </span>
                     </label>
 
                     <div className="space-y-2">
-                        <span className="text-sm font-medium">Document de référence <span className="font-normal text-muted-foreground">(facultatif)</span></span>
+                        <span className="text-sm font-medium">
+                            Document de référence{" "}
+                            <span className="font-normal text-muted-foreground">
+                                (facultatif)
+                            </span>
+                        </span>
                         <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed bg-muted/30 px-4 py-6 text-center transition hover:bg-muted/60">
-                            <span className="text-sm font-medium">{document ? document.name : "Choisir un fichier PDF, DOCX ou TXT"}</span>
-                            <span className="text-xs text-muted-foreground">Le contenu du document servira de contexte à la génération.</span>
+                            <span className="text-sm font-medium">
+                                {document
+                                    ? document.name
+                                    : "Choisir un fichier PDF, DOCX ou TXT"}
+                            </span>
+                            <span className="text-xs text-muted-foreground">
+                                Le contenu du document servira de contexte à la
+                                génération.
+                            </span>
                             <input
                                 className="sr-only"
                                 type="file"
                                 accept=".pdf,.docx,.txt,application/pdf,text/plain"
-                                onChange={(event) => setDocument(event.target.files?.[0] ?? null)}
+                                onChange={(event) =>
+                                    setDocument(event.target.files?.[0] ?? null)
+                                }
                             />
                         </label>
                         {document && (
-                            <button type="button" className="text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground" onClick={() => setDocument(null)}>
+                            <button
+                                type="button"
+                                className="text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
+                                onClick={() => setDocument(null)}
+                            >
                                 Retirer le document
                             </button>
                         )}
                     </div>
 
                     <div className="flex flex-col gap-2 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
-                        <p className="text-xs text-muted-foreground">La génération ne modifie pas le questionnaire tant que vous ne l’appliquez pas.</p>
-                        <Button type="button" onClick={() => void generate()} disabled={generating || (!prompt.trim() && !document)} className="shrink-0">
-                            {generating ? "Génération en cours..." : "Générer le questionnaire"}
+                        <p className="text-xs text-muted-foreground">
+                            La génération ne modifie pas le questionnaire tant
+                            que vous ne l’appliquez pas.
+                        </p>
+                        <Button
+                            type="button"
+                            onClick={() => void generate()}
+                            disabled={
+                                generating || (!prompt.trim() && !document)
+                            }
+                            className="shrink-0"
+                        >
+                            {generating
+                                ? "Génération en cours..."
+                                : "Générer le questionnaire"}
                         </Button>
                     </div>
                 </div>
@@ -227,19 +299,37 @@ function AiAssistantTab({ creator }: { creator: SurveyCreator & { qMakerSurvey: 
                     <div className="space-y-4 rounded-xl border border-primary/30 bg-card p-4 md:p-5">
                         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                             <div>
-                                <h3 className="font-semibold">Résultat généré</h3>
+                                <h3 className="font-semibold">
+                                    Résultat généré
+                                </h3>
                                 <p className="mt-1 text-sm text-muted-foreground">
-                                    {questionCount} question(s) détectée(s). Vérifiez le contenu avant de l’appliquer.
+                                    {questionCount} question(s) détectée(s).
+                                    Vérifiez le contenu avant de l’appliquer.
                                 </p>
                             </div>
                             <div className="flex flex-wrap gap-2">
-                                <Button type="button" variant="outline" onClick={() => setGenerated(null)}>Ignorer</Button>
-                                <Button type="button" onClick={() => void apply()}>Appliquer au Designer</Button>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    onClick={() => setGenerated(null)}
+                                >
+                                    Ignorer
+                                </Button>
+                                <Button
+                                    type="button"
+                                    onClick={() => void apply()}
+                                >
+                                    Appliquer au Designer
+                                </Button>
                             </div>
                         </div>
                         <details className="rounded-lg border bg-muted/30">
-                            <summary className="cursor-pointer px-3 py-2 text-sm font-medium">Afficher le JSON généré</summary>
-                            <pre className="max-h-80 overflow-auto border-t p-3 text-xs">{JSON.stringify(generated, null, 2)}</pre>
+                            <summary className="cursor-pointer px-3 py-2 text-sm font-medium">
+                                Afficher le JSON généré
+                            </summary>
+                            <pre className="max-h-80 overflow-auto border-t p-3 text-xs">
+                                {JSON.stringify(generated, null, 2)}
+                            </pre>
                         </details>
                     </div>
                 )}
@@ -249,31 +339,60 @@ function AiAssistantTab({ creator }: { creator: SurveyCreator & { qMakerSurvey: 
                 <div className="overflow-hidden rounded-xl border bg-card">
                     <div className="border-b p-4">
                         <h3 className="font-semibold">Historique</h3>
-                        <p className="mt-1 text-xs text-muted-foreground">Retrouvez et restaurez vos versions précédentes.</p>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                            Retrouvez et restaurez vos versions précédentes.
+                        </p>
                     </div>
                     <div className="space-y-3 p-3">
-                        {loadingVersions && <p className="px-1 py-3 text-sm text-muted-foreground">Chargement de l’historique...</p>}
+                        {loadingVersions && (
+                            <p className="px-1 py-3 text-sm text-muted-foreground">
+                                Chargement de l’historique...
+                            </p>
+                        )}
                         {!loadingVersions && versions.length === 0 && (
                             <div className="rounded-lg border border-dashed px-3 py-6 text-center">
-                                <p className="text-sm font-medium">Aucune version</p>
-                                <p className="mt-1 text-xs text-muted-foreground">Les versions appliquées apparaîtront ici.</p>
+                                <p className="text-sm font-medium">
+                                    Aucune version
+                                </p>
+                                <p className="mt-1 text-xs text-muted-foreground">
+                                    Les versions appliquées apparaîtront ici.
+                                </p>
                             </div>
                         )}
                         {versions.map((version) => (
-                            <div key={version.id} className="space-y-3 rounded-lg border p-3">
+                            <div
+                                key={version.id}
+                                className="space-y-3 rounded-lg border p-3"
+                            >
                                 <div className="flex items-start justify-between gap-2">
                                     <div>
-                                        <p className="text-sm font-medium">Version {version.version}</p>
+                                        <p className="text-sm font-medium">
+                                            Version {version.version}
+                                        </p>
                                         <p className="mt-1 text-xs text-muted-foreground">
-                                            {version.source_type === "restore" ? "Restauration" : "Génération IA"}
+                                            {version.source_type === "restore"
+                                                ? "Restauration"
+                                                : "Génération IA"}
                                         </p>
                                     </div>
                                     <span className="rounded-full bg-muted px-2 py-1 text-[11px] text-muted-foreground">
-                                        {version.source_type === "restore" ? "Restaurée" : "IA"}
+                                        {version.source_type === "restore"
+                                            ? "Restaurée"
+                                            : "IA"}
                                     </span>
                                 </div>
-                                {version.prompt && <p className="line-clamp-3 text-xs text-muted-foreground">{version.prompt}</p>}
-                                <Button type="button" variant="outline" size="sm" className="w-full" onClick={() => void restore(version)}>
+                                {version.prompt && (
+                                    <p className="line-clamp-3 text-xs text-muted-foreground">
+                                        {version.prompt}
+                                    </p>
+                                )}
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    className="w-full"
+                                    onClick={() => void restore(version)}
+                                >
                                     Restaurer cette version
                                 </Button>
                             </div>
@@ -299,20 +418,26 @@ function countSurveyElements(pages?: unknown[], elements?: unknown[]): number {
         items.reduce<number>((count, item) => {
             if (!item || typeof item !== "object") return count;
             const element = item as Record<string, unknown>;
-            const nested = countArray(element.elements as unknown[] | undefined);
+            const nested = countArray(
+                element.elements as unknown[] | undefined,
+            );
             return count + (typeof element.type === "string" ? 1 : 0) + nested;
         }, 0);
 
-    return countArray(elements) + (pages ?? []).reduce<number>((count, page) => {
-        if (!page || typeof page !== "object") return count;
-        const pageValue = page as Record<string, unknown>;
-        return count + countArray(pageValue.elements as unknown[] | undefined);
-    }, 0);
+    return (
+        countArray(elements) +
+        (pages ?? []).reduce<number>((count, page) => {
+            if (!page || typeof page !== "object") return count;
+            const pageValue = page as Record<string, unknown>;
+            return (
+                count + countArray(pageValue.elements as unknown[] | undefined)
+            );
+        }, 0)
+    );
 }
 
-ReactElementFactory.Instance.registerElement(
-    "svc-tab-ai-chat",
-    (props) => React.createElement(AiAssistantTab, props),
+ReactElementFactory.Instance.registerElement("svc-tab-ai-chat", (props) =>
+    React.createElement(AiAssistantTab, props),
 );
 
 export default function SurveyDesigner({ survey }: { survey: Survey }) {
@@ -342,7 +467,8 @@ export default function SurveyDesigner({ survey }: { survey: Survey }) {
 
         const theme = surveyTheme(survey.data);
         if (theme) model.theme = theme;
-        (model as SurveyCreator & { qMakerSurvey: Survey }).qMakerSurvey = survey;
+        (model as SurveyCreator & { qMakerSurvey: Survey }).qMakerSurvey =
+            survey;
 
         return model;
     });
@@ -626,6 +752,7 @@ export default function SurveyDesigner({ survey }: { survey: Survey }) {
             title: autoSave ? "Désactiver Auto Save" : "Activer Auto Save",
             iconName: "icon-save-24x24",
             showTitle: false,
+            css: autoSave ? "autosave-enabled" : "autosave-disabled",
             action: toggleAutoSave,
         });
 
@@ -692,13 +819,6 @@ export default function SurveyDesigner({ survey }: { survey: Survey }) {
                                 title="Designer du survey"
                                 description="Composez le questionnaire, personnalisez son thème et configurez sa logique avec SurveyJS."
                             />
-
-                            <p
-                                className="text-xs text-muted-foreground"
-                                role="status"
-                            >
-                                {saveStatus}
-                            </p>
                         </div>
                     </div>
 
@@ -728,7 +848,6 @@ export default function SurveyDesigner({ survey }: { survey: Survey }) {
                             creator={creator}
                         />
                     </div>
-
                 </div>
 
                 {/* Bottom actions */}

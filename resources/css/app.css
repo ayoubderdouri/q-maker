@@ -145,3 +145,19 @@
 .svc-creator__banner {
     display: none !important;
 }
+
+.sd-action-bar__item.autosave-enabled .sd-action__icon {
+    color: #16a34a !important;
+    fill: #16a34a !important;
+}
+
+.sd-action-bar__item.autosave-disabled .sd-action__icon {
+    color: #dc2626 !important;
+    fill: #dc2626 !important;
+}
+
+.sd-action-bar__item.autosave-enabled .sd-action__icon use,
+.sd-action-bar__item.autosave-disabled .sd-action__icon use {
+    color: inherit;
+    fill: currentColor;
+}
