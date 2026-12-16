@@ -20,8 +20,8 @@ class SurveyRequest extends FormRequest
             'data.pages.*.name' => ['required', 'string', 'max:100'],
             'data.pages.*.elements' => ['nullable', 'array', 'max:500'],
             'data.elements' => ['nullable', 'array', 'max:500'],
-            'access_mode' => ['required', 'string', Rule::in(Survey::ACCESS_MODES)],
-            'single_use' => ['required', 'boolean'],
+            'access_mode' => [...($this->isMethod('post') ? [] : ['sometimes']), 'required', 'string', Rule::in(Survey::ACCESS_MODES)],
+            'single_use' => [...($this->isMethod('post') ? [] : ['sometimes']), 'required', 'boolean'],
         ];
     }
 

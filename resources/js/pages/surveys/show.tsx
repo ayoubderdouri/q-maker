@@ -6,6 +6,7 @@ import {
     Check,
     Clipboard,
     ExternalLink,
+    Palette,
     Pencil,
     Plus,
     RefreshCw,
@@ -21,6 +22,7 @@ import { Survey as SurveyRenderer } from 'survey-react-ui';
 import AlertError from '@/components/alert-error';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
+import AccessSettings from '@/components/surveys/access-settings';
 import {
     surveyDescription,
     surveyQuestionCount,
@@ -171,6 +173,12 @@ export default function SurveyShow({
                         />
                     </div>
                     <div className="flex flex-wrap gap-2">
+                        <Button asChild>
+                            <Link href={`/surveys/${survey.id}/designer`}>
+                                <Palette />
+                                Designer
+                            </Link>
+                        </Button>
                         <Button variant="outline" asChild>
                             <Link href={`/surveys/${survey.id}/edit`}>
                                 <Pencil />
@@ -453,146 +461,160 @@ export default function SurveyShow({
                 )}
 
                 {activeTab === 'participants' && (
-                    <Card>
-                        <CardHeader className="gap-3 sm:flex-row sm:items-start sm:justify-between">
-                            <div>
-                                <CardTitle>Participants autorisés</CardTitle>
-                                <CardDescription>
-                                    Gérez les personnes et leurs codes d’accès.
-                                </CardDescription>
-                            </div>
-                            {survey.access_mode === 'protected' && (
+                    <div className="space-y-6">
+                        <AccessSettings survey={survey} />
+                        <Card>
+                            <CardHeader className="gap-3 sm:flex-row sm:items-start sm:justify-between">
+                                <div>
+                                    <CardTitle>
+                                        Participants autorisés
+                                    </CardTitle>
+                                    <CardDescription>
+                                        Gérez les personnes et leurs codes
+                                        d’accès.
+                                    </CardDescription>
+                                </div>
                                 <BulkParticipantDialog surveyId={survey.id} />
-                            )}
-                        </CardHeader>
-                        <CardContent>
-                            {survey.access_mode === 'public' ? (
-                                <div className="rounded-md border border-dashed p-8 text-center text-sm text-muted-foreground">
-                                    Ce survey est public. Configurez-le en mode
-                                    protégé pour définir des participants
-                                    autorisés.
-                                </div>
-                            ) : participants.length === 0 ? (
-                                <div className="rounded-md border border-dashed p-8 text-center text-sm text-muted-foreground">
-                                    Ajoutez au moins un participant avant la
-                                    publication.
-                                </div>
-                            ) : (
-                                <div className="overflow-x-auto rounded-md border">
-                                    <table className="w-full min-w-[760px] text-sm">
-                                        <thead className="bg-muted/50 text-left">
-                                            <tr>
-                                                <th className="px-4 py-3 font-medium">
-                                                    Participant
-                                                </th>
-                                                <th className="px-4 py-3 font-medium">
-                                                    Code d’accès
-                                                </th>
-                                                <th className="px-4 py-3 font-medium">
-                                                    Expiration
-                                                </th>
-                                                <th className="px-4 py-3 font-medium">
-                                                    Statut
-                                                </th>
-                                                <th className="px-4 py-3 text-right font-medium">
-                                                    Actions
-                                                </th>
-                                            </tr>
-                                        </thead>
-                                        <tbody className="divide-y">
-                                            {participants.map((participant) => (
-                                                <tr key={participant.id}>
-                                                    <td className="px-4 py-3">
-                                                        <p className="font-medium">
-                                                            {participant.name}
-                                                        </p>
-                                                        <p className="text-muted-foreground">
-                                                            {participant.email}
-                                                        </p>
-                                                    </td>
-                                                    <td className="px-4 py-3">
-                                                        <button
-                                                            type="button"
-                                                            className="rounded bg-muted px-2 py-1 font-mono font-medium underline-offset-4 hover:underline"
-                                                            onClick={() =>
-                                                                copy(
-                                                                    participant.access_code,
-                                                                )
-                                                            }
-                                                            title="Copier le code"
-                                                        >
-                                                            {
-                                                                participant.access_code
-                                                            }
-                                                        </button>
-                                                    </td>
-                                                    <td className="px-4 py-3 text-muted-foreground">
-                                                        {formatDate(
-                                                            participant.expires_at,
-                                                        )}
-                                                    </td>
-                                                    <td className="px-4 py-3">
-                                                        <ParticipantStatus
-                                                            participant={
-                                                                participant
-                                                            }
-                                                        />
-                                                    </td>
-                                                    <td className="px-4 py-3">
-                                                        <div className="flex justify-end gap-1">
-                                                            <Button
-                                                                type="button"
-                                                                variant="ghost"
-                                                                size="icon"
-                                                                onClick={() =>
-                                                                    setParticipantToEdit(
-                                                                        participant,
-                                                                    )
-                                                                }
-                                                                aria-label={`Modifier ${participant.name}`}
-                                                            >
-                                                                <Pencil />
-                                                            </Button>
-                                                            <Button
-                                                                type="button"
-                                                                variant="ghost"
-                                                                size="icon"
-                                                                onClick={() =>
-                                                                    router.post(
-                                                                        `/surveys/${survey.id}/participants/${participant.id}/regenerate-code`,
-                                                                        {},
-                                                                        {
-                                                                            preserveScroll: true,
-                                                                        },
-                                                                    )
-                                                                }
-                                                                aria-label={`Régénérer le code de ${participant.name}`}
-                                                            >
-                                                                <RefreshCw />
-                                                            </Button>
-                                                            <Button
-                                                                type="button"
-                                                                variant="ghost"
-                                                                size="icon"
-                                                                onClick={() =>
-                                                                    setParticipantToDelete(
-                                                                        participant,
-                                                                    )
-                                                                }
-                                                                aria-label={`Supprimer ${participant.name}`}
-                                                            >
-                                                                <Trash2 className="text-destructive" />
-                                                            </Button>
-                                                        </div>
-                                                    </td>
+                            </CardHeader>
+                            <CardContent className="space-y-3">
+                                {survey.access_mode === 'public' && (
+                                    <div className="rounded-md border border-dashed p-8 text-center text-sm text-muted-foreground">
+                                        Ce survey est public. Les codes des
+                                        participants seront utilisés lorsqu’il
+                                        sera en mode protégé.
+                                    </div>
+                                )}
+                                {participants.length === 0 ? (
+                                    <div className="rounded-md border border-dashed p-8 text-center text-sm text-muted-foreground">
+                                        {survey.access_mode === 'protected'
+                                            ? 'Ajoutez au moins un participant avant la publication.'
+                                            : 'Aucun participant ajouté.'}
+                                    </div>
+                                ) : (
+                                    <div className="overflow-x-auto rounded-md border">
+                                        <table className="w-full min-w-[760px] text-sm">
+                                            <thead className="bg-muted/50 text-left">
+                                                <tr>
+                                                    <th className="px-4 py-3 font-medium">
+                                                        Participant
+                                                    </th>
+                                                    <th className="px-4 py-3 font-medium">
+                                                        Code d’accès
+                                                    </th>
+                                                    <th className="px-4 py-3 font-medium">
+                                                        Expiration
+                                                    </th>
+                                                    <th className="px-4 py-3 font-medium">
+                                                        Statut
+                                                    </th>
+                                                    <th className="px-4 py-3 text-right font-medium">
+                                                        Actions
+                                                    </th>
                                                 </tr>
-                                            ))}
-                                        </tbody>
-                                    </table>
-                                </div>
-                            )}
-                        </CardContent>
-                    </Card>
+                                            </thead>
+                                            <tbody className="divide-y">
+                                                {participants.map(
+                                                    (participant) => (
+                                                        <tr
+                                                            key={participant.id}
+                                                        >
+                                                            <td className="px-4 py-3">
+                                                                <p className="font-medium">
+                                                                    {
+                                                                        participant.name
+                                                                    }
+                                                                </p>
+                                                                <p className="text-muted-foreground">
+                                                                    {
+                                                                        participant.email
+                                                                    }
+                                                                </p>
+                                                            </td>
+                                                            <td className="px-4 py-3">
+                                                                <button
+                                                                    type="button"
+                                                                    className="rounded bg-muted px-2 py-1 font-mono font-medium underline-offset-4 hover:underline"
+                                                                    onClick={() =>
+                                                                        copy(
+                                                                            participant.access_code,
+                                                                        )
+                                                                    }
+                                                                    title="Copier le code"
+                                                                >
+                                                                    {
+                                                                        participant.access_code
+                                                                    }
+                                                                </button>
+                                                            </td>
+                                                            <td className="px-4 py-3 text-muted-foreground">
+                                                                {formatDate(
+                                                                    participant.expires_at,
+                                                                )}
+                                                            </td>
+                                                            <td className="px-4 py-3">
+                                                                <ParticipantStatus
+                                                                    participant={
+                                                                        participant
+                                                                    }
+                                                                />
+                                                            </td>
+                                                            <td className="px-4 py-3">
+                                                                <div className="flex justify-end gap-1">
+                                                                    <Button
+                                                                        type="button"
+                                                                        variant="ghost"
+                                                                        size="icon"
+                                                                        onClick={() =>
+                                                                            setParticipantToEdit(
+                                                                                participant,
+                                                                            )
+                                                                        }
+                                                                        aria-label={`Modifier ${participant.name}`}
+                                                                    >
+                                                                        <Pencil />
+                                                                    </Button>
+                                                                    <Button
+                                                                        type="button"
+                                                                        variant="ghost"
+                                                                        size="icon"
+                                                                        onClick={() =>
+                                                                            router.post(
+                                                                                `/surveys/${survey.id}/participants/${participant.id}/regenerate-code`,
+                                                                                {},
+                                                                                {
+                                                                                    preserveScroll: true,
+                                                                                },
+                                                                            )
+                                                                        }
+                                                                        aria-label={`Régénérer le code de ${participant.name}`}
+                                                                    >
+                                                                        <RefreshCw />
+                                                                    </Button>
+                                                                    <Button
+                                                                        type="button"
+                                                                        variant="ghost"
+                                                                        size="icon"
+                                                                        onClick={() =>
+                                                                            setParticipantToDelete(
+                                                                                participant,
+                                                                            )
+                                                                        }
+                                                                        aria-label={`Supprimer ${participant.name}`}
+                                                                    >
+                                                                        <Trash2 className="text-destructive" />
+                                                                    </Button>
+                                                                </div>
+                                                            </td>
+                                                        </tr>
+                                                    ),
+                                                )}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                )}
+                            </CardContent>
+                        </Card>
+                    </div>
                 )}
 
                 {activeTab === 'preview' && (

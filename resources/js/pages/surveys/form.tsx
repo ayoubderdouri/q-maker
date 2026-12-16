@@ -1,103 +1,72 @@
-import 'survey-core/i18n/english';
-import 'survey-creator-core/i18n/english';
-
 import { Head, Link, router } from '@inertiajs/react';
-import {
-    ArrowLeft,
-    Check,
-    Maximize2,
-    Minimize2,
-    SlidersHorizontal,
-} from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
-import { SurveyCreator, SurveyCreatorComponent } from 'survey-creator-react';
-import { toast } from 'sonner';
+import { ArrowLeft, Check } from 'lucide-react';
+import { useState, type FormEvent } from 'react';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import type { Survey, SurveyData } from '@/types';
+import type { LocalizedText, Survey, SurveyData } from '@/types';
 
-const defaultSurvey: SurveyData = {
-    title: 'Nouveau survey',
-    description: '',
-    pages: [
-        {
-            name: 'page1',
-            elements: [
-                {
-                    type: 'text',
-                    name: 'question1',
-                    title: 'Votre question',
-                },
-            ],
-        },
-    ],
-};
+function editableText(value: LocalizedText | undefined): string {
+    if (typeof value === 'string') return value;
+    return value?.fr ?? value?.default ?? Object.values(value ?? {})[0] ?? '';
+}
+
+function updateText(
+    value: LocalizedText | undefined,
+    text: string,
+): LocalizedText {
+    if (!value || typeof value === 'string') return text;
+    const key =
+        'fr' in value
+            ? 'fr'
+            : 'default' in value
+              ? 'default'
+              : (Object.keys(value)[0] ?? 'default');
+    return { ...value, [key]: text };
+}
 
 export default function SurveyForm({ survey }: { survey?: Survey }) {
-    const designerRef = useRef<HTMLDivElement>(null);
-    const [isFullscreen, setIsFullscreen] = useState(false);
-    const [creator] = useState(() => {
-        const model = new SurveyCreator({
-            showJSONEditorTab: true,
-            showLogicTab: true,
-            showTranslationTab: true,
-            showThemeTab: true,
-            showSaveButton: false,
-            autoSaveEnabled: false,
-        });
-
-        model.locale = 'fr';
-        model.JSON = survey?.data ?? defaultSurvey;
-
-        return model;
-    });
-
-    const [accessMode, setAccessMode] = useState<'public' | 'protected'>(
-        survey?.access_mode ?? 'public',
+    const [title, setTitle] = useState(editableText(survey?.data.title));
+    const [description, setDescription] = useState(
+        editableText(survey?.data.description),
     );
-    const [singleUse, setSingleUse] = useState(survey?.single_use ?? false);
     const [processing, setProcessing] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
 
-    useEffect(() => {
-        const syncFullscreenState = () => {
-            setIsFullscreen(document.fullscreenElement === designerRef.current);
-        };
-
-        document.addEventListener('fullscreenchange', syncFullscreenState);
-
-        return () => {
-            document.removeEventListener(
-                'fullscreenchange',
-                syncFullscreenState,
-            );
-        };
-    }, []);
-
-    const toggleFullscreen = async () => {
-        try {
-            if (document.fullscreenElement) {
-                await document.exitFullscreen();
-            } else {
-                await designerRef.current?.requestFullscreen({
-                    navigationUI: 'hide',
-                });
-            }
-        } catch {
-            toast.error("Le mode plein écran n'est pas disponible.");
-        }
-    };
-
-    const submit = (event: React.FormEvent<HTMLFormElement>) => {
+    const submit = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
-        const payload = {
-            data: creator.JSON as SurveyData,
-            access_mode: accessMode,
-            single_use: singleUse,
-        };
+        const data: SurveyData = survey
+            ? {
+                  ...survey.data,
+                  ...(title !== editableText(survey.data.title) && {
+                      title: updateText(survey.data.title, title),
+                  }),
+                  ...(description !== editableText(survey.data.description) && {
+                      description: updateText(
+                          survey.data.description,
+                          description,
+                      ),
+                  }),
+              }
+            : {
+                  title,
+                  description,
+                  pages: [
+                      {
+                          name: 'page1',
+                          elements: [
+                              {
+                                  type: 'text',
+                                  name: 'question1',
+                                  title: 'Votre question',
+                              },
+                          ],
+                      },
+                  ],
+              };
         const options = {
             preserveScroll: true,
             onStart: () => setProcessing(true),
@@ -107,158 +76,72 @@ export default function SurveyForm({ survey }: { survey?: Survey }) {
         };
 
         if (survey) {
-            router.put(`/surveys/${survey.id}`, payload, options);
+            router.put(`/surveys/${survey.id}`, { data }, options);
         } else {
-            router.post('/surveys', payload, options);
+            router.post(
+                '/surveys',
+                { data, access_mode: 'public', single_use: false },
+                options,
+            );
         }
     };
 
     return (
         <>
             <Head title={survey ? 'Modifier le survey' : 'Nouveau survey'} />
-
             <form className="space-y-6 p-4" onSubmit={submit}>
-                <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-                    <div className="flex items-start gap-3">
-                        <Button variant="outline" size="icon" asChild>
-                            <Link
-                                href={
-                                    survey
-                                        ? `/surveys/${survey.id}`
-                                        : '/surveys'
-                                }
-                                aria-label="Retour"
-                            >
-                                <ArrowLeft />
-                            </Link>
-                        </Button>
-                        <Heading
-                            title={
-                                survey ? 'Modifier le survey' : 'Nouveau survey'
-                            }
-                            description="Composez le questionnaire, personnalisez son thème et configurez sa logique avec SurveyJS."
-                        />
-                    </div>
-                    <Button disabled={processing}>
-                        <Check />
-                        {survey ? 'Enregistrer' : 'Créer le survey'}
+                <div className="flex items-start gap-3">
+                    <Button variant="outline" size="icon" asChild>
+                        <Link
+                            href={survey ? `/surveys/${survey.id}` : '/surveys'}
+                            aria-label="Retour"
+                        >
+                            <ArrowLeft />
+                        </Link>
                     </Button>
+                    <Heading
+                        title={survey ? 'Modifier le survey' : 'Nouveau survey'}
+                        description="Renseignez le titre et la description du questionnaire."
+                    />
                 </div>
-
                 <Card>
-                    <CardHeader>
-                        <CardTitle className="flex items-center gap-2">
-                            <SlidersHorizontal className="size-5" />
-                            Paramètres d’accès et de partage
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent className="space-y-3">
-                        <div className="grid gap-3 sm:grid-cols-2">
-                            <label
-                                className={`flex cursor-pointer items-start gap-3 rounded-lg border p-4 ${
-                                    accessMode === 'public'
-                                        ? 'border-primary bg-primary/5'
-                                        : ''
-                                }`}
-                            >
-                                <input
-                                    type="radio"
-                                    name="access_mode"
-                                    value="public"
-                                    checked={accessMode === 'public'}
-                                    onChange={() => setAccessMode('public')}
-                                    className="mt-1"
-                                />
-                                <span>
-                                    <span className="block font-medium">
-                                        Survey public
-                                    </span>
-                                    <span className="text-sm text-muted-foreground">
-                                        Toute personne disposant du lien peut
-                                        participer.
-                                    </span>
-                                </span>
-                            </label>
-                            <label
-                                className={`flex cursor-pointer items-start gap-3 rounded-lg border p-4 ${
-                                    accessMode === 'protected'
-                                        ? 'border-primary bg-primary/5'
-                                        : ''
-                                }`}
-                            >
-                                <input
-                                    type="radio"
-                                    name="access_mode"
-                                    value="protected"
-                                    checked={accessMode === 'protected'}
-                                    onChange={() => setAccessMode('protected')}
-                                    className="mt-1"
-                                />
-                                <span>
-                                    <span className="block font-medium">
-                                        Survey protégé
-                                    </span>
-                                    <span className="text-sm text-muted-foreground">
-                                        Seuls les participants disposant de leur
-                                        code peuvent participer.
-                                    </span>
-                                </span>
-                            </label>
-                        </div>
-                        <InputError message={errors.access_mode} />
-                        <label className="flex items-start gap-3 rounded-lg border p-4">
-                            <input
-                                type="checkbox"
-                                checked={singleUse}
+                    <CardContent className="space-y-4">
+                        <div className="grid gap-2">
+                            <Label htmlFor="title">Titre</Label>
+                            <Input
+                                id="title"
+                                value={title}
                                 onChange={(event) =>
-                                    setSingleUse(event.target.checked)
+                                    setTitle(event.target.value)
                                 }
-                                className="mt-1"
                             />
-                            <div className="grid gap-1">
-                                <Label>Limiter à une soumission</Label>
-                                <p className="text-sm text-muted-foreground">
-                                    {accessMode === 'protected'
-                                        ? 'Chaque participant peut utiliser son code une seule fois.'
-                                        : 'Une seule réponse est autorisée par session de navigateur.'}
-                                </p>
-                            </div>
-                        </label>
+                            <InputError message={errors['data.title']} />
+                        </div>
+                        <div className="grid gap-2">
+                            <Label htmlFor="description">Description</Label>
+                            <textarea
+                                id="description"
+                                value={description}
+                                onChange={(event) =>
+                                    setDescription(event.target.value)
+                                }
+                                rows={4}
+                                className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                            />
+                            <InputError message={errors['data.description']} />
+                        </div>
+                        <InputError message={errors.data} />
+                        <InputError message={errors.access_mode} />
                         <InputError message={errors.single_use} />
                     </CardContent>
                 </Card>
-
-                <InputError message={errors.data} />
-
-                <div
-                    ref={designerRef}
-                    className="relative overflow-hidden rounded-xl border bg-background [&:fullscreen]:h-screen [&:fullscreen]:w-screen [&:fullscreen]:rounded-none [&:fullscreen]:border-0 [&:fullscreen>div]:h-full"
-                >
-                    <Button
-                        type="button"
-                        variant="secondary"
-                        size="icon"
-                        className="absolute bottom-4 left-1/2 z-[100] -translate-x-1/2 rounded-full shadow-lg"
-                        onClick={toggleFullscreen}
-                        aria-label={
-                            isFullscreen
-                                ? 'Quitter le plein écran'
-                                : 'Ouvrir le Designer en plein écran'
-                        }
-                        title={
-                            isFullscreen
-                                ? 'Quitter le plein écran'
-                                : 'Ouvrir le Designer en plein écran'
-                        }
-                    >
-                        {isFullscreen ? <Minimize2 /> : <Maximize2 />}
-                    </Button>
-                    <SurveyCreatorComponent creator={creator} />
-                </div>
-
-                <div className="flex flex-wrap justify-end gap-2 border-t pt-4">
+                <div className="flex justify-end gap-2">
                     <Button variant="outline" type="button" asChild>
-                        <Link href="/surveys">Annuler</Link>
+                        <Link
+                            href={survey ? `/surveys/${survey.id}` : '/surveys'}
+                        >
+                            Annuler
+                        </Link>
                     </Button>
                     <Button disabled={processing}>
                         <Check />
@@ -273,6 +156,6 @@ export default function SurveyForm({ survey }: { survey?: Survey }) {
 SurveyForm.layout = {
     breadcrumbs: [
         { title: 'Surveys', href: '/surveys' },
-        { title: 'Éditeur SurveyJS', href: '#' },
+        { title: 'Informations', href: '#' },
     ],
 };

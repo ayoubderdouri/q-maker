@@ -1,5 +1,12 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { ClipboardList, Eye, FilePlus2, Pencil, Trash2 } from 'lucide-react';
+import {
+    ClipboardList,
+    Eye,
+    FilePlus2,
+    Palette,
+    Pencil,
+    Trash2,
+} from 'lucide-react';
 import { useState } from 'react';
 
 import Heading from '@/components/heading';
@@ -156,6 +163,20 @@ export default function SurveysIndex({ surveys }: { surveys: Survey[] }) {
                                                     title="Consulter"
                                                 >
                                                     <Eye />
+                                                </Link>
+                                            </Button>
+
+                                            <Button
+                                                variant="ghost"
+                                                size="icon"
+                                                asChild
+                                            >
+                                                <Link
+                                                    href={`/surveys/${survey.id}/designer`}
+                                                    aria-label={`Ouvrir ${title} dans le Designer`}
+                                                    title="Ouvrir le Designer"
+                                                >
+                                                    <Palette />
                                                 </Link>
                                             </Button>
 

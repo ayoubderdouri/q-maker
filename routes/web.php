@@ -23,6 +23,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::inertia('dashboard', 'dashboard')->name('dashboard');
     Route::post('surveys/{survey}/publish', [SurveyController::class, 'publish'])
         ->name('surveys.publish');
+    Route::get('surveys/{survey}/designer', [SurveyController::class, 'designer'])
+        ->name('surveys.designer');
+    Route::patch('surveys/{survey}/access-settings', [SurveyController::class, 'updateAccessSettings'])
+        ->name('surveys.access-settings.update');
     Route::post('surveys/{survey}/participants', [SurveyParticipantController::class, 'store'])
         ->name('surveys.participants.store');
     Route::match(['put', 'patch'], 'surveys/{survey}/participants/{participant}', [SurveyParticipantController::class, 'update'])

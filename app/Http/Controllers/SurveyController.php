@@ -9,6 +9,7 @@ use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -138,13 +139,16 @@ class SurveyController extends Controller
         Gate::authorize('update', $survey);
 
         return Inertia::render('surveys/form', [
-            'survey' => [
-                'id' => $survey->id,
-                'data' => $survey->data,
-                'access_mode' => $survey->access_mode,
-                'is_published' => $survey->is_published,
-                'single_use' => $survey->single_use,
-            ],
+            'survey' => $survey->only(['id', 'data', 'access_mode', 'is_published', 'single_use']),
+        ]);
+    }
+
+    public function designer(Survey $survey): Response
+    {
+        Gate::authorize('update', $survey);
+
+        return Inertia::render('surveys/designer', [
+            'survey' => $survey->only(['id', 'data', 'access_mode', 'is_published', 'single_use']),
         ]);
     }
 
@@ -155,25 +159,47 @@ class SurveyController extends Controller
     {
         Gate::authorize('update', $survey);
 
+        if ($request->has('access_mode')) {
+            $this->ensureCanProtect($survey, $request->string('access_mode')->toString());
+        }
+
+        $survey->update(array_merge([
+            'data' => $request->input('data'),
+        ], $request->only(['access_mode', 'single_use'])));
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Survey updated.')]);
+
+        return to_route('surveys.show', $survey);
+    }
+
+    public function updateAccessSettings(Request $request, Survey $survey): RedirectResponse
+    {
+        Gate::authorize('update', $survey);
+
+        $validated = $request->validate([
+            'access_mode' => ['required', 'string', Rule::in(Survey::ACCESS_MODES)],
+            'single_use' => ['required', 'boolean'],
+        ]);
+
+        $this->ensureCanProtect($survey, $validated['access_mode']);
+        $survey->update($validated);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Survey updated.')]);
+
+        return to_route('surveys.show', ['survey' => $survey, 'tab' => 'participants']);
+    }
+
+    private function ensureCanProtect(Survey $survey, string $accessMode): void
+    {
         if (
             $survey->is_published
-            && $request->string('access_mode')->toString() === Survey::ACCESS_PROTECTED
+            && $accessMode === Survey::ACCESS_PROTECTED
             && ! $survey->participants()->exists()
         ) {
             throw ValidationException::withMessages([
                 'access_mode' => __('Add at least one participant before protecting a published survey.'),
             ]);
         }
-
-        $survey->update([
-            'data' => $request->input('data'),
-            'access_mode' => $request->string('access_mode'),
-            'single_use' => $request->boolean('single_use'),
-        ]);
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Survey updated.')]);
-
-        return to_route('surveys.show', $survey);
     }
 
     public function publish(Request $request, Survey $survey): RedirectResponse
