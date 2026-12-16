@@ -202,7 +202,7 @@ function AiAssistantTab({
         : 0;
 
     return (
-        <div className="mx-auto grid w-full max-w-7xl gap-5 p-4 md:p-6 xl:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="mx-auto grid h-full min-h-0 w-full max-w-7xl grid-cols-1 gap-5 overflow-y-auto overscroll-contain p-4 md:p-6 xl:grid-cols-[minmax(0,1fr)_300px]">
             <section className="min-w-0 space-y-5">
                 <div className="flex items-start gap-3 rounded-xl border bg-card p-4">
                     <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
