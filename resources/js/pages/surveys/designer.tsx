@@ -168,87 +168,118 @@ function AiAssistantTab({ creator }: { creator: SurveyCreator & { qMakerSurvey: 
         : 0;
 
     return (
-        <div className="mx-auto grid max-w-5xl gap-6 p-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-            <section className="space-y-4">
-                <div>
-                    <h2 className="text-lg font-semibold">Assistant IA</h2>
-                    <p className="text-sm text-muted-foreground">
-                        Générez ou transformez un questionnaire avec un prompt et/ou un document.
-                    </p>
+        <div className="mx-auto grid w-full max-w-7xl gap-5 p-4 md:p-6 xl:grid-cols-[minmax(0,1fr)_300px]">
+            <section className="min-w-0 space-y-5">
+                <div className="flex items-start gap-3 rounded-xl border bg-card p-4">
+                    <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                        <span className="text-lg" aria-hidden="true">✦</span>
+                    </div>
+                    <div className="min-w-0">
+                        <h2 className="font-semibold">Créer avec l’intelligence artificielle</h2>
+                        <p className="mt-1 text-sm text-muted-foreground">
+                            Décrivez votre besoin ou importez un document. Vous pourrez vérifier le résultat avant de l’appliquer.
+                        </p>
+                    </div>
                 </div>
 
-                <label className="block space-y-2">
-                    <span className="text-sm font-medium">Prompt</span>
-                    <textarea
-                        className="min-h-28 w-full rounded-md border bg-background p-3 text-sm"
-                        value={prompt}
-                        onChange={(event) => setPrompt(event.target.value)}
-                        placeholder="Créer un questionnaire de satisfaction de 10 questions..."
-                    />
-                </label>
+                <div className="space-y-4 rounded-xl border bg-card p-4 md:p-5">
+                    <label className="block space-y-2">
+                        <span className="text-sm font-medium">Votre instruction</span>
+                        <textarea
+                            className="min-h-36 w-full resize-y rounded-lg border bg-background p-3 text-sm outline-none transition focus-visible:ring-2 focus-visible:ring-ring"
+                            value={prompt}
+                            onChange={(event) => setPrompt(event.target.value)}
+                            placeholder="Ex. : Créer un questionnaire de satisfaction de 10 questions avec une échelle de 1 à 5..."
+                        />
+                        <span className="block text-xs text-muted-foreground">
+                            Précisez le thème, le public cible, le nombre de questions et le type de réponses souhaité.
+                        </span>
+                    </label>
 
-                <label className="block space-y-2">
-                    <span className="text-sm font-medium">Document source</span>
-                    <input
-                        className="block w-full rounded-md border p-2 text-sm"
-                        type="file"
-                        accept=".pdf,.docx,.txt,application/pdf,text/plain"
-                        onChange={(event) => setDocument(event.target.files?.[0] ?? null)}
-                    />
-                </label>
+                    <div className="space-y-2">
+                        <span className="text-sm font-medium">Document de référence <span className="font-normal text-muted-foreground">(facultatif)</span></span>
+                        <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed bg-muted/30 px-4 py-6 text-center transition hover:bg-muted/60">
+                            <span className="text-sm font-medium">{document ? document.name : "Choisir un fichier PDF, DOCX ou TXT"}</span>
+                            <span className="text-xs text-muted-foreground">Le contenu du document servira de contexte à la génération.</span>
+                            <input
+                                className="sr-only"
+                                type="file"
+                                accept=".pdf,.docx,.txt,application/pdf,text/plain"
+                                onChange={(event) => setDocument(event.target.files?.[0] ?? null)}
+                            />
+                        </label>
+                        {document && (
+                            <button type="button" className="text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground" onClick={() => setDocument(null)}>
+                                Retirer le document
+                            </button>
+                        )}
+                    </div>
 
-                <Button type="button" onClick={() => void generate()} disabled={generating}>
-                    {generating ? "Génération..." : "Générer le survey"}
-                </Button>
+                    <div className="flex flex-col gap-2 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
+                        <p className="text-xs text-muted-foreground">La génération ne modifie pas le questionnaire tant que vous ne l’appliquez pas.</p>
+                        <Button type="button" onClick={() => void generate()} disabled={generating || (!prompt.trim() && !document)} className="shrink-0">
+                            {generating ? "Génération en cours..." : "Générer le questionnaire"}
+                        </Button>
+                    </div>
+                </div>
 
                 {generated && (
-                    <div className="space-y-3 rounded-lg border p-4">
-                        <div className="flex items-center justify-between gap-3">
+                    <div className="space-y-4 rounded-xl border border-primary/30 bg-card p-4 md:p-5">
+                        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                             <div>
-                                <h3 className="font-medium">Survey généré</h3>
-                                <p className="text-sm text-muted-foreground">
-                                    {questionCount} questions · JSON valide
+                                <h3 className="font-semibold">Résultat généré</h3>
+                                <p className="mt-1 text-sm text-muted-foreground">
+                                    {questionCount} question(s) détectée(s). Vérifiez le contenu avant de l’appliquer.
                                 </p>
                             </div>
-                            <Button type="button" onClick={() => void apply()}>
-                                Appliquer au Designer
-                            </Button>
+                            <div className="flex flex-wrap gap-2">
+                                <Button type="button" variant="outline" onClick={() => setGenerated(null)}>Ignorer</Button>
+                                <Button type="button" onClick={() => void apply()}>Appliquer au Designer</Button>
+                            </div>
                         </div>
-                        <pre className="max-h-72 overflow-auto rounded bg-muted p-3 text-xs">
-                            {JSON.stringify(generated, null, 2)}
-                        </pre>
+                        <details className="rounded-lg border bg-muted/30">
+                            <summary className="cursor-pointer px-3 py-2 text-sm font-medium">Afficher le JSON généré</summary>
+                            <pre className="max-h-80 overflow-auto border-t p-3 text-xs">{JSON.stringify(generated, null, 2)}</pre>
+                        </details>
                     </div>
                 )}
             </section>
 
-            <aside className="space-y-3">
-                <h3 className="font-medium">Historique des versions</h3>
-                {loadingVersions && <p className="text-sm text-muted-foreground">Chargement...</p>}
-                {!loadingVersions && versions.length === 0 && (
-                    <p className="text-sm text-muted-foreground">Aucune génération IA.</p>
-                )}
-                {versions.map((version) => (
-                    <div key={version.id} className="rounded-lg border p-3">
-                        <div className="flex items-start justify-between gap-2">
-                            <div>
-                                <p className="font-medium">Version {version.version}</p>
-                                <p className="text-xs text-muted-foreground">
-                                    {version.source_type === "restore"
-                                        ? "Restauration"
-                                        : "Génération IA"}
-                                </p>
-                            </div>
-                            <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                onClick={() => void restore(version)}
-                            >
-                                Restaurer
-                            </Button>
-                        </div>
+            <aside className="min-w-0">
+                <div className="overflow-hidden rounded-xl border bg-card">
+                    <div className="border-b p-4">
+                        <h3 className="font-semibold">Historique</h3>
+                        <p className="mt-1 text-xs text-muted-foreground">Retrouvez et restaurez vos versions précédentes.</p>
                     </div>
-                ))}
+                    <div className="space-y-3 p-3">
+                        {loadingVersions && <p className="px-1 py-3 text-sm text-muted-foreground">Chargement de l’historique...</p>}
+                        {!loadingVersions && versions.length === 0 && (
+                            <div className="rounded-lg border border-dashed px-3 py-6 text-center">
+                                <p className="text-sm font-medium">Aucune version</p>
+                                <p className="mt-1 text-xs text-muted-foreground">Les versions appliquées apparaîtront ici.</p>
+                            </div>
+                        )}
+                        {versions.map((version) => (
+                            <div key={version.id} className="space-y-3 rounded-lg border p-3">
+                                <div className="flex items-start justify-between gap-2">
+                                    <div>
+                                        <p className="text-sm font-medium">Version {version.version}</p>
+                                        <p className="mt-1 text-xs text-muted-foreground">
+                                            {version.source_type === "restore" ? "Restauration" : "Génération IA"}
+                                        </p>
+                                    </div>
+                                    <span className="rounded-full bg-muted px-2 py-1 text-[11px] text-muted-foreground">
+                                        {version.source_type === "restore" ? "Restaurée" : "IA"}
+                                    </span>
+                                </div>
+                                {version.prompt && <p className="line-clamp-3 text-xs text-muted-foreground">{version.prompt}</p>}
+                                <Button type="button" variant="outline" size="sm" className="w-full" onClick={() => void restore(version)}>
+                                    Restaurer cette version
+                                </Button>
+                            </div>
+                        ))}
+                    </div>
+                </div>
             </aside>
         </div>
     );
@@ -560,6 +591,9 @@ export default function SurveyDesigner({ survey }: { survey: Survey }) {
             model: new Base(),
         };
 
+        // React StrictMode peut exécuter setup -> cleanup -> setup en développement.
+        // Retirer l'onglet au cleanup évite d'enregistrer plusieurs instances.
+        creator.removeTab("custom-ai-chat");
         creator.addTab({
             name: "custom-ai-chat",
             plugin: aiChatPlugin,
@@ -567,6 +601,10 @@ export default function SurveyDesigner({ survey }: { survey: Survey }) {
             componentName: "svc-tab-ai-chat",
             index: 1,
         });
+
+        return () => {
+            creator.removeTab("custom-ai-chat");
+        };
     }, [creator]);
 
     // Add custom actions to SurveyJS toolbar
